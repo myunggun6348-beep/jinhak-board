@@ -1309,7 +1309,8 @@ function daysTo(s){
   return isNaN(n)?null:(n-Date.parse(ymdNow()))/86400000;
 }
 /* 2027 수시 최초 발표일. 발표 공지가 있으면 모집요강보다 우선한다.
-   대학·캠퍼스·전형별로 빈칸과 from의 이전 날짜만 교정한다. 고사·1단계는 아래 별도 확인표를 사용한다. */
+   대학·캠퍼스·전형별로 빈칸과 from의 이전 날짜만 교정한다. 고사·1단계는 아래 별도 확인표를 사용한다.
+   2026-11-30 갱신: 각 대학 2027 수시모집요강의 합격자 발표 일시(2026-11-12~24 확인 기준)로 56개 대학 교정. */
 var ADMISSION_2027={
   "경성대":[/^/,"https://kscms.ks.ac.kr/ipsi/CMS/Contents/Contents.do?mCode=MN026",[
     [/면접/,"12-17"],
@@ -1341,10 +1342,8 @@ var ADMISSION_2027={
     [/실기|특기/,"12-18T16:00"],
     [/./,"12-18T16:00"]]],
   "경북대":[/^/,"https://ipsi1.knu.ac.kr/notice/view.php?r=FxlcTx5IV0VHAHIcEBQAECVnJj4",[
-    [/^학생부종합일반$|면접|모바일과학인재|영농창업인재/,"12-18"],
-    [/^논술(AAT|논술|일반)?$|논술|AAT/,"12-18"],
-    [/실기|특기/,"12-18"],
-    [/./,"12-18"]]],
+    [/실기|특기/,"11-13T16:00",{major:/음악|국악|체육학부/}],
+    [/./,"12-18T16:00"]]],
   "동명대":[/^/,"https://www.tu.ac.kr/iphak/sub01_02.do",[
     [/면접/,"12-15",{major:/^간호학과$/}],
     [/./,"12-15",{major:/^간호학과$/}],
@@ -1356,31 +1355,24 @@ var ADMISSION_2027={
     [/실기/,"11-13T16:00"],
     [/./,"11-13T16:00"]]],
   "건국대":[/^/,"https://enter.konkuk.ac.kr/",[
-    [/^논술(KU논술우수자|논술|일반)?$|논술/,"12-18"],
-    [/^학생부종합(KU자기추천|자기추천|학종|종합)?$|자기추천|면접/,"12-18"],
-    [/실기|연기/,"12-18"],
-    [/./,"12-18"]]],
+    [/체육특기|특기/,"11-20T14:00"],
+    [/./,"12-18T14:00"]]],
   "한국해양대":[/^/,"https://www.kmou.ac.kr/ipsi/cm/cntnts/cntntsView.do?cntntsId=5400&mi=3323",[
-    [/면접|해사/,"12-18"],
-    [/실기|특기/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T10:00"]]],
   "부산외국어대":[/^/,"https://enter.bufs-old.codeidea.io/bbs/board.php?bo_table=susi_viewer&wr_id=3",[
     [/면접/,"12-04"],
     [/실기/,"12-04"],
     [/./,"12-04"]]],
   "중앙대":[/^/,"https://admission.cau.ac.kr/submenu.do?board_seq=3180&menuurl=n5%2FP1yX8Zyh%2Fvtvla1KeyA%3D%3D",[
-    [/^논술(일반형|창의형|논술)?$|논술/,"12-18T14:00"],
-    [/CAU융합형인재|융합형인재|면접/,"12-18T14:00"],
-    [/실기/,"11-13T14:00"],
+    [/실기|특기/,"12-18T14:00",{major:/영화|문예창작|사진/}],
+    [/실기|특기/,"11-17T14:00"],
     [/./,"12-18T14:00"]]],
   "경상국립대":[/^/,"https://www.gnu.ac.kr/intro/www/susi/index.html",[
     [/^학생부종합(일반|지역인재|학종|종합)?$|학종|종합|면접/,"12-18T16:00"],
     [/실기/,"12-18T16:00"],
     [/./,"12-18T16:00"]]],
   "경희대":[/^/,"https://iphak.khu.ac.kr/detail.do?board_seq=17324&categoryid=1&menuurl=RnNfVbLHUGrJz9kJgEyRDQ%3D%3D&pageNo=1",[
-    [/^논술(논술우수자|논술)?$|논술/,"12-18T18:00"],
-    [/^학생부종합(네오르네상스|학종|종합)?$|네오르네상스|학종|종합|면접/,"12-18T18:00"],
-    [/실기|특기/,"11-20T18:00"],
+    [/기회균형|실기|특기/,"11-25T18:00"],
     [/./,"12-18T18:00"]]],
   "성균관대":[/^/,"https://admission.skku.edu/upload/guide/20260529115520H43SMR.pdf",[
     [/^논술(위주)?(논술우수)?(언어형|수리형|논술)?$|논술/,"12-18",{by:true}],
@@ -1388,8 +1380,7 @@ var ADMISSION_2027={
     [/실기|특기/,"12-18",{by:true}],
     [/./,"12-18",{by:true}]]],
   "을지대":[/^/,"https://admission.eulji.ac.kr/",[
-    [/^학생부종합(EU면접형|면접형|면접)$|면접/,"12-18"],
-    [/논술/,"12-18"],
+    [/논술|사회기여|배려/,"11-18"],
     [/./,"12-18"]]],
   "창신대":[/^/,"https://admission.cs.ac.kr/",[
     [/^학생부교과창신인재면접$|면접/,"11-20"],
@@ -1400,53 +1391,38 @@ var ADMISSION_2027={
     [/학업성적우수자$|^학생부교과(교과|일반)?$/,"11-06",{camp:/^(WISE|경주)$/i,from:"12-24",major:/^(?!(한의예과|의예과|간호학과)$).+$/,released:true}],
     [/참사람|면접/,"12-18",{camp:/^(WISE|경주)$/i}],
     [/./,"12-18",{camp:/^(WISE|경주)$/i}],
-    [/논술/,"12-18"],
-    [/DoDream|두드림|면접|학생부종합|학종|종합/,"12-18"],
-    [/실기/,"12-18"],
+    [/학교장추천|실기|실적|서류형/,"12-01",{from:"12-18"}],
     [/./,"12-18"]]],
   "부산가톨릭대":[/^/,"https://ipsi.cup.ac.kr/ipsi/main.do",[
     [/면접/,"11-25T14:00"],
     [/./,"11-25T14:00"]]],
   "서강대":[/^/,"https://admission.sogang.ac.kr/",[
-    [/^논술(일반|논술)?$|논술/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T17:00"]]],
   "숭실대":[/^/,"https://iphak.ssu.ac.kr/upload/SSU%281%29_260617194322.pdf",[
-    [/^논술(논술우수자|논술)?$|논술/,"12-18"],
-    [/^학생부종합(SSU미래인재|미래인재|학종|종합)?$|미래인재|학종|종합|면접/,"12-18"],
-    [/실기|예체능/,"11-13"],
-    [/./,"12-18"]]],
+    [/예체능|실기/,"10-30T10:00"],
+    [/./,"12-18T10:00"]]],
   "아주대":[/^/,"https://www.iajou.ac.kr/main/",[
     [/^논술(논술우수자|논술)?$|논술/,"12-18"],
     [/^학생부종합(ACE|첨단융합인재|학종|종합)?$|ACE|첨단융합인재|학종|종합|면접/,"12-18"],
     [/./,"12-18"]]],
   "연세대":[/^/,"https://admission.yonsei.ac.kr/seoul/admission/html/counsel/calendar.asp?s_year=2026",[
-    [/논술/,"12-18",{camp:/^(미래|원주)$/i}],
-    [/면접|활동우수|기회균형/,"12-18",{camp:/^(미래|원주)$/i}],
-    [/./,"12-18",{camp:/^(미래|원주)$/i}],
+    [/./,"12-18T17:00",{camp:/^(미래|원주)$/i}],
     [/^논술(논술)?$|논술/,"12-18T18:00"],
     [/^학생부종합(활동우수형|국제형|학종|종합)?$|활동우수|국제형|면접|학종|종합/,"12-18T18:00"],
     [/./,"12-18T18:00"]]],
   "인제대":[/^/,"https://iphak.inje.ac.kr/",[
-    [/^학생부교과(의예약학|면접)$|의예|약학/,"12-18"],
-    [/^학생부교과(학생부교과|교과|일반)?$/,"11-20",{major:/^의생명보건의료공학계열$/}],
-    [/면접|자기추천|학교생활우수|학생부종합|학종|종합/,"12-18"],
-    [/실기/,"11-20"],
-    [/./,"11-20"]]],
+    [/./,"12-18T14:00",{major:/의예|약학|간호/}],
+    [/학생부종합|종합|학종|자기추천/,"12-18T14:00"],
+    [/./,"11-20T14:00"]]],
   "인하대":[/^/,"https://admission.inha.ac.kr/",[
-    [/^논술(논술우수자|논술)?$|논술/,"12-18"],
-    [/^학생부종합(인하미래인재|미래인재|학종|종합)?$|미래인재|학종|종합|면접/,"12-18"],
-    [/실기/,"11-13"],
+    [/실기|실적/,"11-17"],
     [/./,"12-18"]]],
   "한국외국어대":[/^/,"https://adms.hufs.ac.kr/",[
-    [/^논술(논술|일반)?$|논술/,"12-18"],
-    [/^학생부종합(면접형|면접)$|면접/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T14:00"]]],
   "한양대":[/^/,"https://go.hanyang.ac.kr/web/mojib/mojib.do?m_type=SUSI&m_year=2027",[
-    [/논술/,"12-18",{camp:/^(ERICA|안산)$/i}],
-    [/면접/,"12-18",{camp:/^(ERICA|안산)$/i}],
-    [/./,"12-18",{camp:/^(ERICA|안산)$/i}],
-    [/^논술(논술|일반)?$|논술/,"12-18"],
-    [/^학생부종합(면접형|면접)$|면접/,"12-18"],
+    [/체육|무용|실용음악|특기|재능/,"11-13T18:00",{camp:/^(ERICA|안산)$/i}],
+    [/./,"12-18T18:00",{camp:/^(ERICA|안산)$/i}],
+    [/실기|실적|특기/,"11-13"],
     [/./,"12-18"]]],
   "고신대":[/^/,"https://enter.kosin.ac.kr/",[
     [/의예/,"12-18"],
@@ -1460,38 +1436,30 @@ var ADMISSION_2027={
     [/./,"12-16",{major:/^(간호학과|물리치료학과|치위생학과)$/}],
     [/./,"11-06"]]],
   "울산대":[/^/,"https://iphak.ulsan.ac.kr/",[
-    [/의예/,"12-18"],
-    [/./,"12-18",{major:/^의예과$/}],
-    [/면접/,"12-18"],
-    [/실기/,"11-20"],
-    [/./,"12-18"]]],
+    [/./,"12-18T16:00",{major:/자율전공|간호|의예/}],
+    [/지역의사|실기|예체능|특기|경기실적/,"12-18T16:00"],
+    [/./,"11-20T16:00"]]],
   "창원대":[/^/,"https://www.changwon.ac.kr/ipsi/",[
-    [/면접|계열적합|학생부종합|학종|종합/,"12-18"],
-    [/실기|특기/,"11-20"],
-    [/./,"12-18"]]],
+    [/실기/,"11-20T14:00"],
+    [/./,"12-18T14:00"]]],
   "경남대":[/^/,"https://ipsi.kyungnam.ac.kr/",[
-    [/면접|청년인재/,"11-13"],
-    [/실기|체육/,"11-13"],
-    [/./,"12-17"]]],
+    [/./,"12-16T17:00",{major:/간호|물리치료|체육교육|군사학/}],
+    [/./,"11-05T17:00",{from:"12-17"}]]],
   "가야대":[/^/,"https://ipsi.kaya.ac.kr/",[
     [/면접/,"11-13"],
     [/./,"12-16"]]],
   "부산교육대":[/^/,"https://enter.bnue.ac.kr/",[
-    [/./,"12-18"]]],
+    [/./,"12-18T17:00"]]],
   "진주교육대":[/^/,"https://ipsi.cue.ac.kr/",[
-    [/./,"12-18"]]],
+    [/./,"12-18T10:00"]]],
   "울산과학기술원":[/^/,"https://adm-u.unist.ac.kr/",[
-    [/면접|특기/,"12-11"],
-    [/./,"12-11"]]],
+    [/./,"12-18",{by:true,from:"12-11"}]]],
   "영남대":[/^/,"https://enter.yu.ac.kr/",[
-    [/의예|약학/,"12-18"],
-    [/./,"12-18",{major:/^(의예과|약학부|약학과)$/}],
-    [/면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/실기|특기/,"11-17T17:00"],
+    [/./,"12-18T15:00"]]],
   "계명대":[/^/,"https://www.gokmu.ac.kr/",[
-    [/면접|학교생활우수/,"12-18"],
-    [/실기/,"11-13"],
+    [/./,"12-18",{major:/의예|약학/}],
+    [/학생부종합|종합|학종|기회균형|농어촌|실기|특기/,"11-14"],
     [/./,"12-18"]]],
   "대구대":[/^/,"https://ipsi.daegu.ac.kr/",[
     [/면접/,"12-18"],
@@ -1508,158 +1476,111 @@ var ADMISSION_2027={
     [/학생부종합|학종|종합|면접/,"12-18"],
     [/./,"12-18"]]],
   "안동대":[/^/,"https://ipsi.andong.ac.kr/",[
-    [/면접|학생부종합|학종|종합/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-16T15:00",{major:/간호|수학교육/}],
+    [/./,"11-06T15:00",{from:"12-18"}]]],
   "대구교육대":[/^/,"https://ipsi.dnue.ac.kr/",[
-    [/./,"12-18"]]],
+    [/./,"12-18T10:00"]]],
   "경일대":[/^/,"https://ipsi.kiu.ac.kr/",[
     [/면접/,"11-13"],
     [/실기/,"11-13"],
     [/./,"12-18"]]],
   "포항공과대":[/^/,"https://adm-u.postech.ac.kr/",[
-    [/./,"12-11"]]],
+    [/./,"12-18T10:00",{from:"12-11"}]]],
   "대구경북과학기술원":[/^/,"https://www.dgist.ac.kr/adm/",[
     [/면접/,"12-11"],
     [/./,"12-11"]]],
   "서울대":[/^/,"https://admission.snu.ac.kr/",[
-    [/일반/,"12-11"],
-    [/./,"12-11"]]],
+    [/./,"12-18T18:00",{from:"12-11"}]]],
   "고려대":[/^/,"https://oku.korea.ac.kr/",[
-    [/논술/,"12-18",{camp:/^세종$/i}],
-    [/./,"12-18",{camp:/^세종$/i}],
-    [/논술/,"12-18T17:00"],
-    [/계열적합|고른기회|면접/,"12-11T17:00"],
-    [/./,"12-18T17:00"]]],
+    [/./,"12-18T17:00",{camp:/^세종$/i}],
+    [/./,"12-18T17:00",{from:"12-11"}]]],
   "이화여대":[/^/,"https://admission.ewha.ac.kr/",[
-    [/논술/,"12-18"],
-    [/고교추천|학교장추천|교과/,"12-18"],
-    [/면접/,"12-18"],
-    [/실기|예체능/,"11-13"],
-    [/./,"12-18"]]],
+    [/논술|고교추천|학교장추천|교과|서류/,"12-17",{from:"12-18"}],
+    [/./,"12-03",{from:"12-18"}]]],
   "숙명여대":[/^/,"https://admission.sookmyung.ac.kr/",[
-    [/논술/,"12-18"],
-    [/면접|숙명인재/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/실기|예능/,"10-27T17:00"],
+    [/./,"12-18T17:00"]]],
   "홍익대":[/^/,"https://ibsi.hongik.ac.kr/",[
-    [/논술/,"12-18",{camp:/^세종$/i}],
-    [/논술/,"12-18"],
-    [/실기|공연/,"11-13"],
-    [/미술/,"12-18"],
+    [/공연|체육/,"11-07"],
     [/./,"12-18"]]],
   "국민대":[/^/,"https://admission.kookmin.ac.kr/",[
-    [/논술/,"12-18"],
-    [/국민미래인재|면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/실기|특기|위탁/,"11-10T17:00"],
+    [/./,"12-18T17:00"]]],
   "세종대":[/^/,"https://ipsi.sejong.ac.kr/",[
-    [/논술/,"12-18"],
-    [/면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/실기|특기/,"11-06T17:00"],
+    [/./,"12-18T17:00"]]],
   "단국대":[/^/,"https://ipsi.dankook.ac.kr/",[
-    [/논술/,"12-18"],
-    [/면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/실기|특기/,"11-27T18:00"],
+    [/./,"12-18T18:00"]]],
   "광운대":[/^/,"https://iphak.kw.ac.kr/",[
-    [/논술/,"12-18"],
-    [/면접/,"12-18"],
-    [/./,"12-18"]]],
+    [/참빛인재|SW우수|지역균형|특기/i,"11-06T15:00",{from:"12-18"}],
+    [/./,"12-18T15:00"]]],
   "명지대":[/^/,"https://iphak.mju.ac.kr/",[
-    [/교과면접/,"11-13"],
-    [/면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/./,"12-09T15:00",{from:"12-18"}]]],
   "상명대":[/^/,"https://admission.smu.ac.kr/",[
-    [/논술/,"12-18"],
-    [/면접|상명인재/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/교과/,"12-17T10:00",{camp:/^천안$/}],
+    [/./,"11-24T10:00",{camp:/^천안$/}],
+    [/./,"12-03T09:00",{from:"12-18"}]]],
   "가톨릭대":[/^/,"https://ipsi.catholic.ac.kr/",[
-    [/논술/,"12-18"],
-    [/면접|잠재능력우수자면접|가톨릭지도자/,"12-18"],
-    [/./,"12-18"]]],
+    [/논술/,"12-18T16:00"],
+    [/서류|실기/,"11-27T16:00"],
+    [/./,"12-18T16:00"]]],
   "서울시립대":[/^/,"https://admission.uos.ac.kr/",[
     [/논술/,"12-18"],
     [/면접/,"12-18"],
     [/실기/,"12-18"],
     [/./,"12-18"]]],
   "서울과학기술대":[/^/,"https://admission.seoultech.ac.kr/",[
-    [/논술/,"12-18"],
-    [/학교생활우수|면접|학생부종합|학종|종합/,"12-18"],
-    [/실기/,"12-18"],
-    [/./,"12-18"]]],
+    [/실기/,"10-30T14:00"],
+    [/./,"12-18T14:00"]]],
   "한국항공대":[/^/,"https://ibsi.kau.ac.kr/",[
-    [/논술/,"12-18"],
-    [/미래인재|면접|학생부종합|학종|종합/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T09:00"]]],
   "가천대":[/^/,"https://admission.gachon.ac.kr/",[
     [/논술/,"12-18"],
     [/면접|바람개비|가천의약학|학생부우수/,"12-18"],
     [/실기/,"11-13"],
     [/./,"12-18"]]],
   "경기대":[/^/,"https://enter.kyonggi.ac.kr/",[
-    [/논술/,"12-18"],
-    [/면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/논술|교과성적우수자|학생부종합|종합|학종|면접/,"12-18",{by:true}],
+    [/./,"11-20",{by:true}]]],
   "인천대":[/^/,"https://admission.inu.ac.kr/",[
-    [/자기추천|면접/,"12-18"],
-    [/실기/,"12-18"],
+    [/특기/,"11-06"],
     [/./,"12-18"]]],
   "성신여대":[/^/,"https://ipsi.sungshin.ac.kr/",[
-    [/논술/,"12-18"],
-    [/자기주도인재|면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/실기|실적/,"11-13T10:00"],
+    [/./,"12-18T10:00"]]],
   "서울여대":[/^/,"https://admission.swu.ac.kr/",[
-    [/논술/,"12-18"],
-    [/바롬인재면접|면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/실기|체육/,"11-13T18:00"],
+    [/./,"12-18T18:00"]]],
   "동덕여대":[/^/,"https://ipsi.dongduk.ac.kr/",[
-    [/논술/,"12-18"],
-    [/동덕창의리더|면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/./,"12-18T17:00",{major:/약학/}],
+    [/교과|논술/,"12-18T17:00"],
+    [/./,"11-17T17:00",{from:"12-18"}]]],
   "덕성여대":[/^/,"https://enter.duksung.ac.kr/",[
-    [/논술/,"12-18"],
-    [/덕성인재II|면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/./,"12-18T17:00"]]],
   "삼육대":[/^/,"https://ipsi.syu.ac.kr/",[
-    [/논술/,"12-18"],
-    [/세움인재|면접/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/논술|세움인재/,"12-15T14:00"],
+    [/실기|특기/,"11-02T14:00"],
+    [/./,"12-15T14:00",{by:true,from:"12-18"}]]],
   "서경대":[/^/,"https://go.skuniv.ac.kr/",[
-    [/논술/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/./,"12-18T17:00"]]],
   "한성대":[/^/,"https://enter.hansung.ac.kr/",[
-    [/논술/,"12-18"],
-    [/실기/,"11-13"],
-    [/./,"12-18"]]],
+    [/교과우수/,"12-16T14:00"],
+    [/./,"11-06T14:00",{from:"12-18"}]]],
   "전남대":[/^/,"https://admission.jnu.ac.kr/",[
-    [/고교생활우수자I$|면접/,"12-18"],
-    [/실기/,"12-18"],
-    [/./,"12-18"]]],
+    [/계약학과|조기취업/,"10-23T15:00"],
+    [/실기/,"11-13T15:00",{major:/음악|국악/}],
+    [/./,"12-18T15:00"]]],
   "전북대":[/^/,"https://enter.jbnu.ac.kr/",[
-    [/큰사람|면접|학생부종합|학종|종합/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T14:00"]]],
   "충남대":[/^/,"https://ipsi.cnu.ac.kr/",[
-    [/PRISM|면접|학생부종합|학종|종합/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T15:00"]]],
   "충북대":[/^/,"https://ipsi.chungbuk.ac.kr/",[
-    [/학생부종합I$|면접/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T17:00"]]],
   "강원대":[/^/,"https://www.kangwon.ac.kr/admission/",[
-    [/면접/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T15:00"]]],
   "제주대":[/^/,"https://ibsi.jejunu.ac.kr/",[
-    [/면접/,"12-18"],
-    [/./,"12-18"]]],
+    [/./,"12-18T10:00"]]],
   "공주대":[/^/,"https://ipsi.kongju.ac.kr/",[
     [/면접|학생부종합|학종|종합/,"12-18"],
     [/./,"12-18"]]],
@@ -1667,17 +1588,18 @@ var ADMISSION_2027={
     [/면접|NAVI|학생부종합|학종|종합/,"12-18"],
     [/./,"12-18"]]],
   "한밭대":[/^/,"https://www.hanbat.ac.kr/admission/",[
-    [/면접|학종|학생부종합/,"12-18"],
-    [/./,"12-18"]]],
+    [/실기/,"11-06T15:00"],
+    [/./,"12-18T15:00"]]],
   "한국교원대":[/^/,"https://ent.knue.ac.kr/",[
-    [/./,"12-18"]]],
+    [/./,"12-17T10:00"]]],
   "한국체육대":[/^/,"https://ipsi.knsu.ac.kr/",[
     [/실기|특기/,"12-18"],
     [/./,"12-18"]]],
   "한국과학기술원":[/^/,"https://admission.kaist.ac.kr/",[
-    [/./,"12-11"]]],
+    [/창의도전|학교장추천/,"10-12T10:00"],
+    [/./,"12-18T10:00",{from:"12-11"}]]],
   "광주과학기술원":[/^/,"https://www.gist.ac.kr/adm/",[
-    [/./,"12-11"]]],
+    [/./,"12-18T18:00",{from:"12-11"}]]],
   "경남정보대":[/^/,"https://ipsi.kit.ac.kr/",[
     [/면접/,"10-29"],
     [/./,"10-29"]]],
@@ -3393,13 +3315,13 @@ var WD=["일","월","화","수","목","금","토"];
 function upcoming(arr,days){
   var ev=[], lim=days==null?schedDays:days;
   arr.forEach(function(s){ (s.apps||[]).forEach(function(a){
-    var add=function(when,kind){ var d=daysTo(when); if(d!==null&&d>=0&&d<=lim) ev.push({s:s,a:a,kind:kind,when:when,d:d}); };
+    var add=function(when,kind,x){ var d=daysTo(when); if(d!==null&&d>=0&&d<=lim) ev.push(Object.assign({s:s,a:a,kind:kind,when:when,d:d},x)); };
     var iv=itvDate(a);
     if(iv&&!PASS[a.status]&&!/불/.test(a.status||"")) add(iv,"itv");
     if(ann1Wait(a)) add(announcement(a,"ann1"),"ann1");
     if(AWAIT[a.status||"지원완료"]) add(announcement(a,"ann"),"ann");
     if(a.status==="충원대기"){
-      if(a.addAnn) add(a.addAnn,"addAnn");
+      var na=nextAdd(a); if(na) add(na.when,"addAnn",{method:na.method,round:na.official?na.label:""});
       if(a.due) add(a.due,"due");
     }
   }); });
@@ -3439,7 +3361,7 @@ function saveIcs(ev, label){
     var title="["+kind+"] "+(s.cls?s.cls+"반 ":"")+(s.name||"")+" · "+[(a.jc?"전문대 ":"")+shortUniv(a.univ), shortMajor(a.major)].filter(Boolean).join(" ");
     var desc=[a.univ, a.major, a.jh||a.type, "상태: "+(a.status||"지원완료")+(a.rank?" (예비 "+a.rank+")":""),
       a.kind==="수시"&&a.mreq?"수능최저: "+(minShort(a.mreq)||a.mreq)+(a.mmet&&a.mmet!=="미정"&&a.mmet!=="해당없음"?" ("+a.mmet+")":""):"",
-      e.kind==="addAnn"&&a.addMethod?"확인 방법: "+a.addMethod:"",e.kind==="addAnn"?waitUrl(a.addUrl):""].filter(Boolean).join("\n");
+      e.kind==="addAnn"&&(e.method||a.addMethod)?"확인 방법: "+(e.method||a.addMethod):"",e.kind==="addAnn"?waitUrl(a.addUrl):""].filter(Boolean).join("\n");
     L.push("BEGIN:VEVENT","UID:"+a.id+"-"+e.kind+"@jinhak-board","DTSTAMP:"+now);
     if(/^(ann1|addAnn|due)$/.test(e.kind)&&/T\d/.test(e.when)){
       var t=new Date(String(e.when).replace(" ","T")+"+09:00");
@@ -3709,7 +3631,7 @@ function renderSched(host, arr, showClass){
     row.appendChild(el("span","sub",[(a.jc?"전문대 ":"")+shortUniv(a.univ), shortMajor(a.major), a.kind==="정시"?(a.group&&!a.jc?a.group+"군":"정시"):jhText(a)].filter(Boolean).join(" · ")));
     var src=/^(ann1?|itv)$/.test(e.kind)&&announcementLink(a,e.kind); if(src) row.appendChild(src);
     if(/^(addAnn|due)$/.test(e.kind)&&a.rank) row.appendChild(el("span","pill s-wait","예비 "+a.rank));
-    if(e.kind==="addAnn"&&a.addMethod) row.appendChild(el("span","sub",a.addMethod));
+    if(e.kind==="addAnn"&&(e.round||e.method||a.addMethod)) row.appendChild(el("span","sub",[e.round?"요강 "+e.round:"",e.method||a.addMethod].filter(Boolean).join(" · ")));
     if(e.kind==="itv"&&prepNeeds(a)){ var pn=prepDone(a), pm=prepList(a).length; row.appendChild(el("span","pill "+(pn===pm?"s-ok":e.d<=7?"s-bad":"empty"),"준비 "+pn+"/"+pm)); }
     if(e.kind==="itv"&&afterCsatApp(a)){ var vd=examVerdict(s,a); if(vd&&(vd.v!=="go"||a.mreq&&vd.why.indexOf("없음")<0)) row.appendChild(el("span","pill "+VERD[vd.v][1],VERD[vd.v][0])); }
     if(e.kind!=="itv"&&a.status&&a.status!=="지원완료") row.appendChild(el("span","pill "+statusClass(a.status),a.status));
@@ -3966,6 +3888,77 @@ function quickRes(s,a,kind,showClass){
   return box;
 }
 var WAIT_METHODS=["","입학처 홈페이지","전화","문자","홈페이지·개별 연락"];
+/* 2027 수시 미등록 충원 차수(각 대학 수시모집요강, 2026-11-12~24 확인). r: [발표 일시, 차수, 확인 방법], reg: 충원 등록 마감.
+   담임이 넣은 '다음 충원 발표'가 아직 안 지났으면 그것이 먼저이고, 비었거나 지났으면 요강의 다음 차수를 보여 준다. */
+var ADD_ROUNDS_2027=(function(H,T){ return {
+  "부산대":{r:[["12-24T18:00","1차",H],["12-27T22:00","2차",H],["12-29","3차",T]],reg:"12-30T16:00"},
+  "부경대":{r:[["12-24T10:00","1차",H],["12-28T09:00","2차",H],["12-29T09:00","3차",T],["12-29","4차",T]],reg:"12-30T16:00"},
+  "한국해양대":{r:[["12-24T10:00","1차",H],["12-29","4차",T]],reg:"12-30T22:00"},
+  "창원대":{r:[["12-24T10:00","1차",H],["12-29","최종",T]],reg:"12-30"},
+  "경상국립대":{r:[["12-24T10:00","1차",H],["12-28T10:00","2차",H],["12-29T10:00","3차(최종)",T]],reg:"12-30T16:00"},
+  "동아대":{r:[["12-24T09:00","1차","홈페이지·개별 연락"]],reg:"12-30T15:30"},
+  "부산교육대":{r:[["12-24","1차",H],["12-28","2차",H]],reg:"12-30"},
+  "진주교육대":{r:[["12-24","1차",H]],reg:"12-30T22:00"},
+  "울산대":{r:[["12-24","1차","홈페이지·개별 연락"]],reg:"12-30T16:00"},
+  "경북대":{r:[["12-24T15:00","1차",H],["12-27T09:00","2차",H],["12-29T10:00","3차",T]],reg:"12-30T22:00"},
+  "대구교육대":{r:[["12-24T10:00","1차",H],["12-28T18:00","4차",H],["12-29","이후",T]],reg:"12-30T18:00"},
+  "안동대":{r:[["12-24T14:00","1차",H]],reg:"12-30T19:00"},
+  "경남대":{r:[["12-24T10:00","1차",H]],reg:"12-30"},
+  "포항공과대":{r:[["12-24T10:00","1차",T]],reg:"12-30T16:00"},
+  "울산과학기술원":{reg:"12-30T16:00"},
+  "광주과학기술원":{reg:"12-30T22:00"},
+  "서울대":{r:[["12-24T14:00","1차",H],["12-28T14:00","2차",H]],reg:"12-29T16:00"},
+  "고려대":[{c:/세종/,r:[["12-24T10:00","1차",H],["12-25T10:00","2차",H],["12-28T10:00","3차~",T]],reg:"12-30"},
+           {r:[["12-23T21:00","1차",H],["12-29T14:00","6차",T]],reg:"12-30T10:00"}],
+  "연세대":[{c:/미래|원주/,r:[["12-24T09:00","1차",H],["12-29T14:00","4차",H]],reg:"12-30T16:00"}],
+  "경희대":{r:[["12-24T23:00","1차",H]],reg:"12-30T13:00"},
+  "건국대":{r:[["12-24T10:00","1차",H],["12-28","2차~","홈페이지·개별 연락"]],reg:"12-30T14:00"},
+  "경기대":{r:[["12-23T19:00","1차",H],["12-24T18:00","2차",H],["12-26T13:00","3차~",T]],reg:"12-30T12:00"},
+  "덕성여대":{r:[["12-23T19:00","1차",H],["12-29","5차(최종)",T]],reg:"12-30T16:00"},
+  "서울과학기술대":{r:[["12-24T14:00","1차",H],["12-25T18:00","2차",H],["12-29","5차",T]],reg:"12-30T22:00"},
+  "성신여대":{r:[["12-24","1차",H],["12-26T10:00","3차",H],["12-28","4차~",T]],reg:"12-30"},
+  "삼육대":{r:[["12-24T10:00","1차",H],["12-25T19:00","2차",H]],reg:"12-30"},
+  "상명대":[{c:/천안/,r:[["12-24T10:00","1차",H],["12-29","7차(최종)",T]],reg:"12-30"},
+           {r:[["12-24T09:00","1차",H],["12-29","6차(최종)",T]],reg:"12-30"}],
+  "충남대":{r:[["12-24T10:00","1차",H],["12-29","5차(최종)",T]],reg:"12-30T16:00"},
+  "충북대":{r:[["12-24T10:00","1차",H],["12-29","6차(최종)",T]],reg:"12-30T22:00"},
+  "전남대":{r:[["12-24T09:00","1차",H],["12-29T09:00","4차",T]],reg:"12-30T14:00"},
+  "전북대":{r:[["12-24T10:00","1차",H],["12-29T09:00","4차(최종)",T]],reg:"12-30T22:00"},
+  "제주대":{r:[["12-24T10:00","1차",H],["12-29","4차(최종)",T]],reg:"12-30T18:00"},
+  "한국교원대":{r:[["12-24T10:00","1차",H],["12-27T10:00","2차",H],["12-28T10:00","3차",H],["12-29T10:00","최종",T]],reg:"12-29T21:00"},
+  "한국항공대":{r:[["12-24T20:00","1차",H],["12-25T14:00","2차",H],["12-28T20:00","3차",H],["12-29T14:00","4차",H]],reg:"12-30T22:00"},
+  "한밭대":{r:[["12-24T10:00","1차",H],["12-29","5차(최종)",T]],reg:"12-30"},
+  "한성대":{r:[["12-24T10:00","1차",H],["12-25T16:00","2차",H],["12-26T16:00","3차",H],["12-27T16:00","4차",H],["12-28T13:00","이후",T]],reg:"12-30"},
+  "인천대":{r:[["12-24T20:00","1차",H],["12-29","5차(최종)",T]],reg:"12-30T14:00"},
+  "을지대":{r:[["12-24T16:00","1차",H],["12-28T16:00","5차",H],["12-29T14:00","6차(최종)",T]],reg:"12-30"},
+  "한국외국어대":{reg:"12-30T14:00"},
+  "숙명여대":{reg:"12-30T16:00"},
+  "성균관대":{reg:"12-30T16:00"},
+  "한양대":{reg:"12-30T16:00"},
+  "가톨릭대":{reg:"12-30T16:00"},
+  "가천대":{reg:"12-30T16:00"},
+  "강원대":{reg:"12-30T16:00"},
+  "광운대":{reg:"12-30T16:00"},
+  "동국대":{reg:"12-30T16:00"},
+  "단국대":{reg:"12-30T17:00"}
+}; })("입학처 홈페이지","전화");
+function officialAdd(a){
+  if(YEAR!==2027||a.kind!=="수시"||a.jc) return null;
+  var v=ADD_ROUNDS_2027[univKey(a.univ).split("|")[0]];
+  v=v&&[].concat(v).filter(function(x){ return !x.c||x.c.test(a.univ||""); })[0];
+  if(!v) return null;
+  return {rounds:(v.r||[]).map(function(x){ return {when:"2026-"+x[0],label:x[1],method:x[2]||""}; }),reg:v.reg?"2026-"+v.reg:""};
+}
+// 다음 충원 발표: 담임이 넣은 날이 아직이면 그것, 아니면 요강의 다음 차수
+function nextAdd(a){
+  if(a.addAnn&&!waitPassed(a.addAnn)) return {when:a.addAnn,method:a.addMethod||""};
+  var o=officialAdd(a), r=o&&o.rounds.filter(function(x){ return !waitPassed(x.when)&&(!a.addAnn||x.when>a.addAnn); })[0];
+  if(r) return {when:r.when,method:a.addMethod||r.method,label:r.label,official:true};
+  return a.addAnn?{when:a.addAnn,method:a.addMethod||""}:null;
+}
+function addRoundsText(o){
+  return o.rounds.map(function(x){ return x.label+" "+waitDate(x.when)+(x.method?"("+x.method+")":""); }).join(" · ");
+}
 function waitUrl(value){
   try{ var u=new URL(String(value||"").trim()); return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:""; }
   catch(e){ return ""; }
@@ -3979,14 +3972,15 @@ function waitPassed(when){
   return d!==null&&(d<0||d===0&&/T\d/.test(when)&&new Date(when)<=new Date());
 }
 function waitSummary(a,withDeadline){
-  var box=el("div","wait-summary"), d=daysTo(a.addAnn), passed=waitPassed(a.addAnn);
+  var na=nextAdd(a), when=na?na.when:"", box=el("div","wait-summary"), d=daysTo(when), passed=waitPassed(when);
   box.appendChild(el("span","pill s-wait",a.rank?"예비 "+a.rank:"예비번호 미입력"));
   box.appendChild(el("span","wait-ann"+(passed?" passed":""),d===null?"다음 발표 미입력":
-    "다음 발표 "+waitDate(a.addAnn)+(passed?" · 결과 확인":d===0?" · 오늘":" · D-"+d)));
-  if(a.addMethod) box.appendChild(el("span","sub",a.addMethod));
+    "다음 발표 "+(na.official?"("+na.label+") ":"")+waitDate(when)+(passed?" · 결과 확인":d===0?" · 오늘":" · D-"+d)));
+  if(na&&na.method) box.appendChild(el("span","sub",na.method));
   if(withDeadline){
-    var end=a.due||(!a.jc?addEnd(a):"");
+    var end=a.due||(!a.jc?addEnd(a):""), oa=officialAdd(a);
     if(end) box.appendChild(el("span","wait-deadline",(a.due?"최종 통보 마감 ":"공통 통보 마감(참고) ")+waitDate(end)));
+    if(oa&&oa.reg) box.appendChild(el("span","wait-deadline","충원 등록 마감 "+waitDate(oa.reg)));
   }
   var url=waitUrl(a.addUrl);
   if(url){ var link=el("a","linkbtn","입학처 공지"); link.href=url; link.target="_blank"; link.rel="noopener noreferrer";
@@ -4029,6 +4023,8 @@ function openWait(s,a,quickKind){
   var link=add("addUrl","입학처 공지 링크 (선택)","url",a.addUrl); link.placeholder="https://…"; link.maxLength=2048;
   add("due","최종 충원 통보 마감 (선택)","datetime-local",a.due);
   form.appendChild(grid);
+  var oa=officialAdd(a);
+  if(oa&&(oa.rounds.length||oa.reg)) form.appendChild(el("div","shint","모집요강 충원 일정: "+[addRoundsText(oa),oa.reg?"충원 등록 마감 "+waitDate(oa.reg):""].filter(Boolean).join(" · ")+". 다음 발표일을 비워 두면 이 차수를 차례로 보여 줍니다."));
   form.appendChild(el("div","shint","다음 발표는 대학이 공지한 차수의 일정입니다. 최종 통보 마감은 충원 연락이 끝나는 시점이며, 합격 후 등록 마감은 대학 안내를 따릅니다."));
   var err=el("div","wait-error"); err.setAttribute("role","alert"); form.appendChild(err);
   var foot=el("div","helpfoot"), cancel=el("button","btn sec",off?"닫기":"취소");
@@ -4070,8 +4066,9 @@ function renderWaitlist(host,arr,showClass){
   host.hidden=!rows.length; if(!rows.length) return;
   var hd=el("div","schedhead"); hd.appendChild(el("h2",null,"충원 대기")); hd.appendChild(el("span","cnt",rows.length+"건")); host.appendChild(hd);
   host.appendChild(el("p","shint","대학별 다음 발표 일정과 예비번호입니다. 발표일은 해당 대학의 차수별 공지에 맞춰 입력하세요."));
-  function priority(a){ var d=daysTo(a.addAnn); return d===null?3:d===0?0:d<0?1:2; }
-  rows.sort(function(x,y){return priority(x.a)-priority(y.a)||(x.a.addAnn||"").localeCompare(y.a.addAnn||"")||String(x.s.no||"").localeCompare(String(y.s.no||""));});
+  function nextWhen(a){ var na=nextAdd(a); return na?na.when:""; }
+  function priority(a){ var d=daysTo(nextWhen(a)); return d===null?3:d===0?0:d<0?1:2; }
+  rows.sort(function(x,y){return priority(x.a)-priority(y.a)||nextWhen(x.a).localeCompare(nextWhen(y.a))||String(x.s.no||"").localeCompare(String(y.s.no||""));});
   rows.forEach(function(x){
     var s=x.s, a=x.a, row=el("div","sitem wait-row"), who=el("button","who",(showClass&&s.cls?s.cls+"반 ":"")+(s.no?s.no+" ":"")+s.name);
     who.onclick=function(){ goStudent(s); }; row.appendChild(who);
@@ -5148,7 +5145,7 @@ function noticeItems(st, days){
     else if(e.kind==="ann1") add(e.when, "1단계 합격자 발표 — "+nm(a));
     else if(e.kind==="addAnn"){
       var tm=String(e.when).slice(11,16);
-      add(e.when, "충원 발표"+(tm==="00:00"?" 00:00":"")+" — "+nm(a)+(a.rank?" (예비 "+a.rank+"번)":"")+(a.addMethod?" · "+a.addMethod:""));
+      add(e.when, "충원 발표"+(e.round?" "+e.round:"")+(tm==="00:00"?" 00:00":"")+" — "+nm(a)+(a.rank?" (예비 "+a.rank+"번)":"")+((e.method||a.addMethod)?" · "+(e.method||a.addMethod):""));
     }
     else add(e.when, "충원 합격 마감 — "+nm(a)+(a.rank?" (예비 "+a.rank+"번)":""));
   });
@@ -7664,7 +7661,7 @@ function attachDb(x, onErr){
 
 /* 로컬(file://)에서만 열리는 테스트용 통로. 게시된 페이지(https)에서는 만들어지지 않는다. */
 try{ if(location.protocol==="file:"||location.hostname==="localhost"){
-  window.__dev={openGate:codeGate,suggestedTrackType:suggestedTrackType, applicationSuggestions:applicationSuggestions, examKind:examKind, univSchedText:univSchedText, kindName:kindName, mapStatus:mapStatus, mapMin:mapMin, mapType:mapType, announcement:announcement, itvDate:itvDate, daysTo:daysTo, renderTodo:renderTodo,
+  window.__dev={openGate:codeGate,suggestedTrackType:suggestedTrackType, applicationSuggestions:applicationSuggestions, examKind:examKind, univSchedText:univSchedText, kindName:kindName, mapStatus:mapStatus, mapMin:mapMin, mapType:mapType, announcement:announcement, nextAdd:nextAdd, officialAdd:officialAdd, itvDate:itvDate, daysTo:daysTo, renderTodo:renderTodo,
     parseDate:parseDate, parseYN:parseYN, pickStudents:pickStudents,
     parseDelimited:parseDelimited, readApps:readApps, pdfTableRows:pdfTableRows, last:function(){ return lastRead; },
     checkStudent:checkStudent, parseMin:parseMin, judgeMin:judgeMin, rowsFromPdf:rowsFromPdf,
