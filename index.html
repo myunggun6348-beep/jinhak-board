@@ -2079,6 +2079,8 @@ function lval(v){
   if(m) return (+m[1])+"/"+(+m[2])+(m[3]?" "+m[3]:"");
   return x.length>18?x.slice(0,17)+"…":x;
 }
+// 대학 · 학과 · 전형(정시는 군). 같은 대학·학과에 여러 전형을 낸 학생도 어느 지원인지 알 수 있게 한다.
+function appLine(a){ return [(a.jc?"전문대 ":"")+(shortUniv(a.univ)||"대학 미입력"), shortMajor(a.major), a.kind==="정시"?(a.group&&!a.jc?a.group+"군":"정시"):jhText(a)].filter(Boolean).join(" · "); }
 function appName(a){ return [shortUniv(a.univ)||"대학 미입력", shortMajor(a.major)].filter(Boolean).join(" ")+(a.kind==="정시"?" (정시)":""); }
 function diffLines(p,s){
   if(!p) return ["학생 추가"+((s.apps||[]).length?" (지원 "+s.apps.length+"건)":"")];
@@ -3999,7 +4001,7 @@ function openWait(s,a,quickKind){
   var dlg=document.getElementById("waitDlg"), off=!canEditWait(s), before=Object.assign({},a);
   dlg.innerHTML="";
   var title=el("h2",null,off?"충원 정보":quickKind?"충원 대기 입력":"충원 정보 수정"); title.id="waitTitle"; dlg.appendChild(title);
-  dlg.appendChild(el("div","sub",s.name+" · "+appName(a)));
+  dlg.appendChild(el("div","sub",s.name+" · "+appLine(a)));
   var form=el("form"), grid=el("div","grid"), inputs={};
   var add=function(key,label,type,val,choices){
     var i=el(choices?"select":"input"); i.name=key; i.disabled=off;
@@ -4072,7 +4074,7 @@ function renderWaitlist(host,arr,showClass){
   rows.forEach(function(x){
     var s=x.s, a=x.a, row=el("div","sitem wait-row"), who=el("button","who",(showClass&&s.cls?s.cls+"반 ":"")+(s.no?s.no+" ":"")+s.name);
     who.onclick=function(){ goStudent(s); }; row.appendChild(who);
-    row.appendChild(el("span","sub",appName(a)));
+    row.appendChild(el("span","sub",appLine(a)));
     row.appendChild(waitButton(s,a)); row.appendChild(waitSummary(a,true)); host.appendChild(row);
     row.appendChild(rankEditor(s,a));
   });
@@ -4112,7 +4114,7 @@ function renderToday(host, arr, showClass){
       var s=e.s, a=e.a, r=el("div","sitem");
       r.appendChild(el("span","sk "+e.kind,kindName(e,true)));
       var who=el("button","who",(showClass&&s.cls?s.cls+"반 ":"")+(s.name||"")); who.onclick=function(){ goStudent(s); }; r.appendChild(who);
-      r.appendChild(el("span","sub",[(a.jc?"전문대 ":"")+shortUniv(a.univ), shortMajor(a.major)].filter(Boolean).join(" ")));
+      r.appendChild(el("span","sub",appLine(a)));
       if(e.kind==="itv"&&prepNeeds(a)&&prepLeft(a).length) r.appendChild(el("span","pill s-bad","준비 "+prepDone(a)+"/"+prepList(a).length));
       if(p[0]===0&&QUICK[e.kind]||e.kind==="addAnn") r.appendChild(quickRes(s,a,e.kind,showClass));
       if(a.status==="충원대기"&&(e.kind==="ann"||e.kind==="addAnn")) r.appendChild(waitSummary(a,true));
@@ -4131,7 +4133,7 @@ function renderToday(host, arr, showClass){
       var s=x.s, a=x.a, r=el("div","sitem");
       r.appendChild(el("span","sk due","충원 대기"));
       var who=el("button","who",(showClass&&s.cls?s.cls+"반 ":"")+(s.name||"")); who.onclick=function(){ goStudent(s); }; r.appendChild(who);
-      r.appendChild(el("span","sub",[(a.jc?"전문대 ":"")+shortUniv(a.univ), shortMajor(a.major)].filter(Boolean).join(" ")));
+      r.appendChild(el("span","sub",appLine(a)));
       r.appendChild(quickRes(s,a,"due",showClass));
       if(a.status==="충원대기") r.appendChild(waitSummary(a,true));
       ab.appendChild(r);
@@ -4172,7 +4174,7 @@ function renderReg(host, arr, showClass){
   REGORD.forEach(function(k){ if(cnt[k]) sum.appendChild(el("span","pill "+REGST[k][1],REGST[k][0]+" "+cnt[k])); });
   host.appendChild(sum);
   rows.sort(function(x,y){ return REGORD.indexOf(x.r.state)-REGORD.indexOf(y.r.state)||(x.s.cls-y.s.cls)||String(x.s.no||"").localeCompare(String(y.s.no||"")); });
-  var nm=function(a){ return (a.jc?"전문대 ":"")+shortUniv(a.univ)+" "+shortMajor(a.major); };
+  var nm=appLine;
   rows.forEach(function(x){
     var s=x.s, r=x.r, row=el("div","sitem");
     row.appendChild(el("span","pill "+REGST[r.state][1],REGST[r.state][0]));
@@ -5133,7 +5135,7 @@ function mdw(v){
 // 날짜순 안내 항목: 면접·논술·실기, 수능, 발표, 충원 마감, 수시 등록, 정시 원서 접수
 function noticeItems(st, days){
   var L=[], add=function(when,txt){ L.push({w:String(when).slice(0,16).replace(" ","T"), when:when, t:txt}); };
-  var nm=function(a){ return [shortUniv(a.univ), a.major].filter(Boolean).join(" ")+(a.kind==="정시"?" (정시"+(a.group?" "+a.group+"군":"")+")":a.type?" ("+a.type+")":""); };
+  var nm=function(a){ return [shortUniv(a.univ), a.major].filter(Boolean).join(" ")+(a.kind==="정시"?" (정시"+(a.group?" "+a.group+"군":"")+")":jhText(a)?" ("+jhText(a)+")":""); };
   upcoming([st], days).forEach(function(e){
     var a=e.a;
     if(e.kind==="itv"){
