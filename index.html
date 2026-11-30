@@ -1060,6 +1060,7 @@ body.landing .wrap{max-width:1120px; padding-top:36px}
     <button role="tab" id="tabAdmin" aria-selected="false" hidden>학교 관리<span class="tbadge" id="tabAdminN" hidden></span></button>
   </div>
   <div class="sync"><span class="dot" id="syncDot"></span><span id="syncText">연결 중</span></div>
+  <button class="ghost helpbtn" id="btnReload" type="button" title="최신 버전으로 다시 불러오기">↻ 새로고침</button>
   <button class="ghost helpbtn" id="btnHelp" type="button">사용 설명서</button>
   <div class="whochip" id="whoChip" hidden></div>
 </div>
@@ -1076,7 +1077,7 @@ body.landing .wrap{max-width:1120px; padding-top:36px}
   <h3>알아 둘 것</h3>
   <ul>
     <li>주소는 <b>jinhak-board.vercel.app</b> — 즐겨찾기 해 두세요(다른 주소에서는 구글 로그인이 안 됩니다).</li>
-    <li>잘못 넣거나 고쳤으면 <b>↶ 되돌리기</b>. 화면이 이상하면 <b>Ctrl+F5</b>.</li>
+    <li>잘못 넣거나 고쳤으면 <b>↶ 되돌리기</b>. 새 기능·일정이 반영됐다는 안내를 받거나 화면이 이상하면 위쪽 <b>↻ 새로고침</b>.</li>
     <li>공용 컴퓨터에서는 다 쓴 뒤 위쪽 <b>로그아웃</b>.</li>
   </ul>
   <form method="dialog" class="helpfoot"><a class="btn sec" href="https://jinhak-board.vercel.app/guide.html" target="_blank" rel="noopener">사용 설명서 페이지 열기</a><button class="btn">닫기</button></form>
@@ -5679,6 +5680,12 @@ function bindStatic(){
   document.getElementById("btnBulkAll").onclick=function(){ bulkA.open=!bulkA.open; renderAll(); };
   document.getElementById("btnNotesCsv").onclick=function(){ var c=getCls(); notesCsv(c?byClass(c):[], YEAR+"_상담기록_"+c+"반.csv"); };
   document.getElementById("btnHelp").onclick=openHelp;
+  // 새로고침: 아직 안 보낸 저장이 있으면 먼저 보내고 최신 화면을 다시 받는다
+  document.getElementById("btnReload").onclick=function(){
+    var b=this; b.disabled=true; b.textContent="불러오는 중…";
+    persistLocal(true);
+    setTimeout(function(){ location.reload(); },writeTimers.size?800:0);
+  };
   // 설치 기능을 뺐다: 예전에 깔린 서비스 워커·저장본은 지운다
   if("serviceWorker" in navigator&&!window.claude) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); },function(){});
   if(window.caches&&!window.claude) caches.keys().then(function(ks){ ks.filter(function(k){ return /^jinhak-/.test(k); }).forEach(function(k){ caches.delete(k); }); },function(){});
