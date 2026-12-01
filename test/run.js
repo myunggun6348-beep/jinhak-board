@@ -169,6 +169,23 @@ function buildTestPage() {
     [["2026-12-24T18:00","1차","입학처 홈페이지"],["2099-01-01T10:00","","전화"],["2026-12-24T18:00","1차","입학처 홈페이지"],
      ["2026-12-24T10:00","1차","입학처 홈페이지"],["2026-12-23T21:00","1차","입학처 홈페이지"],null,null,"2026-12-30T16:00"]);
 
+  const jc = await p.evaluate(() => {
+    const d=window.__dev, A=(x)=>({kind:"수시",jc:true,type:"교과",status:"지원완료",...x});
+    const one=A({univ:"동의과학대학교",jh:"일반고"}), two=A({univ:"동의과학대학교",jh:"일반고",round:"2차"}),
+      named=A({univ:"영진전문대학교",jh:"수시2차 일반고"}), inha=A({univ:"인하공업전문대학",jh:"일반고",round:"2차"}),
+      four={kind:"수시",univ:"부산대학교",jh:"논술",type:"논술"};
+    return {
+      round:[d.jcRound(one),d.jcRound(two),d.jcRound(named),d.jcRound(four)],
+      ann:[d.announcement(one,"ann"),d.announcement(two,"ann"),d.announcement(inha,"ann")],
+      exam:[d.examKind(one),d.examKind({...one,type:"면접"})],
+      jungsiDue:(d.KEYDATES.find(k=>k.id==="c-japp")||{}).e
+    };
+  });
+  check("전문대 수시 차수: 직접 고른 값·전형명의 2차·기본 1차, 4년제는 차수 없음", jc.round, ["1차","2차","2차",""]);
+  check("전문대 2차는 1차 발표일 대신 2차 발표(없으면 12/18 기한)", jc.ann, ["2026-10-30","2026-12-18","2026-12-18"]);
+  check("전문대 교과는 고사 없음, 면접 전형유형은 면접", jc.exam, ["없음","면접"]);
+  check("전문대 정시 원서 접수 일정", jc.jungsiDue, "2027-01-20");
+
   const exams = await p.evaluate(() => {
     const d=window.__dev, previous=Date.now;
     Date.now=()=>Date.parse("2026-11-26T09:00:00+09:00");

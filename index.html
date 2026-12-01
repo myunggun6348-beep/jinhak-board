@@ -1263,12 +1263,23 @@ var YEAR = 2027;
 var CLASSES = [1,2,3,4,5,6,7,8,9,10];
 var KINDS = ["수시","정시"];
 var TYPES = ["학종","교과","논술","실기","정시"];
+var JC_TYPES = ["교과","면접","실기"];   // 전문대 수시: 학생부·면접·실기 위주
+// 전문대 수시 모집 차수: 직접 고른 값, 없으면 전형명의 '2차', 그래도 없으면 1차
+function jcRound(a){
+  if(!a.jc||a.kind!=="수시") return "";
+  if(a.round==="1차"||a.round==="2차") return a.round;
+  var m=String(a.jh||"").match(/([12])\s*차/); return m?m[1]+"차":"1차";
+}
 // 학교장추천: 대학마다 추천 인원이 정해져 있어 따로 센다. 전형명에 있으면 저절로, 직접 고치면 그 값(a.rec)
 var REC_RE=/학교장\s*추천|학교\s*추천|학추/;
 function isRec(a){ return a.kind!=="정시"&&(a.rec===true||(a.rec!==false&&REC_RE.test(a.jh||""))); }
-function jhText(a){ var t=a.jh||a.type||""; return isRec(a)&&!REC_RE.test(t)?t+" (학교장추천)":t; }
+function jhText(a){ var t=a.jh||a.type||"", r=jcRound(a);
+  if(r&&!/[12]\s*차/.test(t)) t="수시"+r+(t?" "+t:"");   // 전문대는 1차·2차를 함께 보인다
+  return isRec(a)&&!REC_RE.test(t)?t+" (학교장추천)":t; }
 var GROUPS = ["가","나","다"];
 var STATUSES = ["지원완료","1단계합","1단계불","면접완료","최초합","충원대기","충원합","불합격","등록완료","등록포기"];
+// 전문대에는 단계형 전형이 거의 없어 1단계 상태는 이미 고른 경우만 남긴다
+function statusList(a){ return a&&a.jc?STATUSES.filter(function(s){ return !/^1단계/.test(s)||s===a.status; }):STATUSES; }
 var PASS = {"최초합":1,"충원합":1,"등록완료":1,"등록포기":1}; /* 등록포기도 합격한 뒤에만 생긴다. 정시 지원 불가 판정에 필요 */
 var MINSTATES = ["미정","충족","미충족","해당없음"];
 var LIVE = {"지원완료":1,"1단계합":1,"면접완료":1,"충원대기":1};
@@ -1639,7 +1650,18 @@ var ADMISSION_2027={
     [/./,"10-30"]]],
   "거제대":[/^/,"https://ipsi.koje.ac.kr/",[
     [/면접/,"10-30"],
-    [/./,"10-30"]]]
+    [/./,"10-30"]]],
+  "인하공업전문대":[/^/,"https://www.inhatc.ac.kr/",[
+    [/./,"10-30"]]],
+  "서일대":[/^/,"https://www.seoil.ac.kr/",[
+    [/./,"11-03"]]]
+};
+// 위 전문대 날짜는 수시 1차 발표다. 2차 발표는 2027 시행계획에서 확인한 대학만 적고,
+// 나머지는 수시 합격자 발표 마감(12/18)을 발표 기한으로 쓴다.
+var JC2_2027={
+  "인하공업전문대":["12-18","https://www.inhatc.ac.kr/"],
+  "서일대":["12-17","https://www.seoil.ac.kr/"],
+  "포항대":["12-02","https://ipsi.kcce.or.kr/"]
 };
 // 고사·1단계 일정은 전형별로 확인한 항목만 적용한다. 종합전형이라는 이름으로 면접을 추정하지 않는다.
 var VERIFIED_EXAMS_2027=[
@@ -1677,7 +1699,8 @@ function examKind(a){
   if(/논술|AAT/i.test(track)) return "논술";
   if(/실기/.test(track)) return "실기";
   if(/면접/.test(track)) return "면접";
-  if(a.type==="논술"||a.type==="실기") return a.type;
+  if(a.type==="논술"||a.type==="실기"||a.type==="면접") return a.type;
+  if(a.jc&&a.type==="교과") return "없음";   // 전문대 학생부 위주는 대개 학생부 100%
   return "고사";
 }
 function officialAnnouncement(a,key){
@@ -1688,6 +1711,11 @@ function officialAnnouncement(a,key){
     return {when:"2026-"+value,url:exam.url};
   }
   var uni=univKey(a.univ).split("|"), catalog=ADMISSION_2027[uni[0]];
+  if(jcRound(a)==="2차"){
+    if(!uni[0]) return null;
+    var j2=JC2_2027[uni[0]];
+    return j2?{when:"2026-"+j2[0],url:j2[1]}:{when:"2026-12-18",url:catalog?catalog[1]:"https://ipsi.kcce.or.kr/",by:true};
+  }
   if(!catalog||!catalog[0].test(uni[1])) return null;
   var track=String(a.jh||"").normalize("NFKC").replace(/전형|[\s()[\]·ㆍ_,/-]/g,"");
   if(!track) return null;
@@ -1807,11 +1835,16 @@ function checkStudent(st){
     }
   });
   var kja=kdOf("j-app");
-  if(kja){ var jd=daysTo(kja.e), uf=jungsiUnfiled(st), cands=GUN.filter(function(g){ return jcandOf(st,g).length; });
+  if(kja){ var jd=daysTo(kja.e), uf=jungsiUnfiled(st).filter(function(a){ return !a.jc; }), cands=GUN.filter(function(g){ return jcandOf(st,g).length; });
     if(jd!==null&&jd>=0&&jd<=3){
       if(uf.length) out.push({lv:jd<=1?"crit":"warn",code:"원서 접수",msg:"정시 원서 접수 마감이 "+(jd===0?"오늘":jd+"일 뒤")+"("+mdw(kja.e)+")인데 접수 확인이 안 된 지원이 있습니다: "+uf.map(function(a){ return shortUniv(a.univ)+(a.jc?"(전문대)":a.group?"("+a.group+"군)":""); }).join(", ")+"."});
       else if(cands.length&&!jungsiOf(st).any&&!jungsiOf(st).pass.length) out.push({lv:"warn",code:"원서 접수",msg:"정시 후보만 있고 지원할 대학을 정하지 않았습니다("+cands.join("·")+"군). 원서 접수 마감 "+mdw(kja.e)+"."});
     }
+  }
+  // 전문대 정시는 원서 접수가 더 길다(대학별, 1/20 무렵까지)
+  var kjc=kdOf("c-japp"), jcu=jungsiUnfiled(st).filter(function(a){ return a.jc; });
+  if(kjc&&jcu.length){ var cd=daysTo(kjc.e);
+    if(cd!==null&&cd>=0&&cd<=3) out.push({lv:cd<=1?"crit":"warn",code:"원서 접수",msg:"전문대 정시 원서 접수가 "+(cd===0?"오늘":cd+"일 뒤")+"("+mdw(kjc.e)+") 끝나는 대학이 많은데 접수 확인이 안 된 지원이 있습니다: "+jcu.map(function(a){ return shortUniv(a.univ); }).join(", ")+". 대학별 마감을 확인해 주세요."});
   }
   var ri=regInfo(st);
   if(ri.state==="move"){
@@ -2071,7 +2104,7 @@ function resetBase(){ base=new Map(); students.forEach(function(st){ setBase(st)
 var LOGF=[["status","상태"],["univ","대학"],["major","모집단위"],["jh","전형명"],["type","전형"],["kind","구분"],["group","군"],["examKind","고사 구분"],
   ["ann1","1단계 발표일"],["itv","면접·고사일"],["itvTime","면접 시각"],["itvPlace","고사장"],["ann","발표일"],["due","충원 마감"],["rank","예비 순번"],["mreq","최저 기준"],["mmet","최저 충족"],
   ["addAnn","충원 발표"],["addMethod","충원 확인 방법"],["addUrl","입학처 공지 링크"],
-  ["c6","6장 포함"],["rec","학교장추천"],["filed","원서 접수"],["jc","전문대"],["region","지역"],["note","메모"]];
+  ["c6","6장 포함"],["rec","학교장추천"],["filed","원서 접수"],["jc","전문대"],["round","모집 차수"],["region","지역"],["note","메모"]];
 function lnorm(v){ return v==null||v===false?"":String(v); }
 function lval(v){
   if(v===true) return "예";
@@ -2462,7 +2495,7 @@ function shortMajor(s){
   return s.length>12?s.slice(0,11)+"…":s;
 }
 function appLabel(a){
-  var t=(a.jc?"전문대 ":"")+[shortUniv(a.univ)||"미입력", shortMajor(a.major), a.kind==="정시"?(a.group?a.group+"군":"정시"):a.type+(isRec(a)?"·추천":"")].filter(Boolean).join(" ");
+  var t=(a.jc?"전문대 ":"")+[shortUniv(a.univ)||"미입력", shortMajor(a.major), a.kind==="정시"?(a.group&&!a.jc?a.group+"군":"정시"):a.jc?jhText(a):a.type+(isRec(a)?"·추천":"")].filter(Boolean).join(" ");
   if(a.status==="충원대기"){
     var rank=String(a.rank==null?"":a.rank).trim().replace(/^예비(?:\s*번호)?\s*/,"");
     return t+" · 충원대기"+(rank?" · 예비 "+rank.replace(/^(\d+)(?:\s*번)?$/,"$1번"):"");
@@ -2687,10 +2720,10 @@ function dateInput(type,value,onchange){
 var detailTab={};   // 학생마다 고른 탭(처음엔 지원 대학)
 // 맨 위 한 줄 요약: 지원 장수·결과·수능·경고·진로
 function stuSummary(st){
-  var apps=st.apps||[], su=apps.filter(function(a){ return a.kind==="수시"; }).length, js=apps.filter(function(a){ return a.kind==="정시"; }).length;
+  var apps=st.apps||[], su=apps.filter(function(a){ return a.kind==="수시"&&!a.jc; }).length, js=apps.filter(function(a){ return a.kind==="정시"&&!a.jc; }).length, jn=apps.filter(function(a){ return a.jc; }).length;
   var cnt=function(f){ return apps.filter(f).length; };
   var box=el("div","dsum");
-  box.appendChild(el("span","dchip",apps.length?"수시 "+su+"장"+(js?" · 정시 "+js+"곳":""):"지원 없음"));
+  box.appendChild(el("span","dchip",apps.length?[su||!jn?"수시 "+su+"장":"", js?"정시 "+js+"곳":"", jn?"전문대 "+jn+"곳":""].filter(Boolean).join(" · "):"지원 없음"));
   var pass=cnt(function(a){ return PASS[a.status]&&a.status!=="등록포기"; }), wait=cnt(function(a){ return a.status==="충원대기"; }), fail=cnt(function(a){ return /불/.test(a.status||""); });
   var res=[pass?"합격 "+pass:"", wait?"충원대기 "+wait:"", fail?"불합격 "+fail:""].filter(Boolean);
   if(apps.length) box.appendChild(el("span","dchip"+(pass?" ok":wait?" wait":""),res.length?res.join(" · "):"결과 기다리는 중"));
@@ -2789,7 +2822,7 @@ function detail(st){
       tr.insertCell().appendChild(el("span","kind"+(a.jc?" jc":""),(a.jc?"전문대 ":"")+(a.kind==="정시"?(a.group&&!a.jc?a.group+"군":"정시"):"수시")));
       tr.insertCell().textContent=a.univ||"미입력";
       tr.insertCell().textContent=a.major||"";
-      var jc=tr.insertCell(); jc.textContent=a.jh||a.type||""; if(isRec(a)) jc.appendChild(el("span","recb","학교장추천"));
+      var jc=tr.insertCell(); jc.textContent=a.jc?jhText(a).replace(/ \(학교장추천\)$/,""):a.jh||a.type||""; if(isRec(a)) jc.appendChild(el("span","recb","학교장추천"));
       var dc=tr.insertCell(), parts=[];
       var first=announcement(a,"ann1"), final=announcement(a,"ann");
       if(first) parts.push(document.createTextNode(mdw(first)+" 1단계"));
@@ -2802,7 +2835,7 @@ function detail(st){
       mc.textContent=a.kind==="수시"?(minShort(a.mreq)||"—"):"—";
       if(a.mreq) mc.title=a.mreq+(a.msrc?"\n출처: "+a.msrc:"");
       if(a.kind==="수시"&&a.mmet==="미충족") mc.className="miss";
-      var s=sel(STATUSES,a.status,function(v){a.status=v; save(st); render();});
+      var s=sel(statusList(a),a.status,function(v){a.status=v; save(st); render();});
       s.onclick=function(e){ e.stopPropagation(); };
       var sc=tr.insertCell(); sc.appendChild(s);
       if(rankEligible(a)) sc.appendChild(rankEditor(st,a));
@@ -2849,7 +2882,7 @@ function suggestedTrackType(university,track,kind,original){
   var types=new Set(), universityKey=univKey(university), key=suggestionText(track);
   function add(a){
     if((a.kind||"수시")!==(kind||"수시")||univKey(a.univ)!==universityKey||suggestionText(a.jh)!==key) return;
-    if(TYPES.indexOf(a.type)>=0&&a.type!=="정시") types.add(a.type);
+    if((TYPES.indexOf(a.type)>=0||JC_TYPES.indexOf(a.type)>=0)&&a.type!=="정시") types.add(a.type);
   }
   eachSuggestionSource(function(a,fromStudent,studentId){
     if(original&&studentId===original.studentId&&a.id===original.appId) return;
@@ -2981,6 +3014,10 @@ function appEditor(st,a,w){
     }));
     g.appendChild(universityField); g.appendChild(majorField); g.appendChild(trackField);
     if(a.kind==="정시"&&!a.jc) g.appendChild(field("군", sel([""].concat(GROUPS),a.group||"",function(v){a.group=v; save(st); render();})));
+    if(a.jc&&a.kind==="수시"){
+      var rd=field("모집 차수", sel(["1차","2차"],jcRound(a),function(v){a.round=v; save(st,true); render();}));
+      rd.title="전문대 수시 1차(9월 접수)와 2차(11월 접수)는 발표일이 다릅니다"; g.appendChild(rd);
+    }
     if(a.kind==="정시") g.appendChild(field("원서 접수", sel(["접수 전","접수 완료"],a.filed?"접수 완료":"접수 전",function(v){ if(v==="접수 완료") a.filed=true; else delete a.filed; save(st); render(); })));
     box.appendChild(g);
     box.appendChild(el("div","editor-footnote","대학·학과·전형은 검색하거나 직접 입력할 수 있습니다. 학과·전형은 선택한 대학의 등록된 지원·기준표에서 추천합니다. 선택하거나 다른 칸으로 이동하면 저장됩니다."));
@@ -2996,7 +3033,7 @@ function appEditor(st,a,w){
     });
     dates.appendChild(announcementField(st,a,"ann",a.kind==="수시"?"최초 합격자 발표일":"발표일"));
     dates.appendChild(field("고사 구분", sel(["자동 판단","면접","논술","실기","고사","없음"],a.examKind||"자동 판단",function(v){ if(v==="자동 판단") delete a.examKind; else a.examKind=v; save(st,true); render(); })));
-    if(a.kind==="수시"&&!(verifiedExam&&verifiedExam.kind==="없음"&&ek==="없음")){
+    if(a.kind==="수시"&&!a.jc&&!(verifiedExam&&verifiedExam.kind==="없음"&&ek==="없음")){
       var a1=announcementField(st,a,"ann1","1단계 발표일");
       a1.title="서류로 먼저 거르는 단계형 전형만 넣습니다. 일괄합산이면 비워 두세요."; dates.appendChild(a1);
     }
@@ -3019,7 +3056,7 @@ function appEditor(st,a,w){
     dates.appendChild(examHint);
     if(a.kind==="수시"&&iv){ var pf=field(ek+" 준비 ("+prepDone(a)+"/"+prepList(a).length+")", prepChips(st,a)); pf.classList.add("wide"); dates.appendChild(pf); }
 
-    if(a.kind==="수시"){
+    if(a.kind==="수시"&&(!a.jc||a.mreq)){
       var minimum=panel("minimum","수능최저",function(){
         var text=String(a.mreq||"").replace(/\s+/g," ");
         return text?text.slice(0,64)+(text.length>64?"…":"")+(a.mmet&&a.mmet!=="해당없음"?" · "+a.mmet:""):"기준 미입력";
@@ -3039,8 +3076,10 @@ function appEditor(st,a,w){
     settings.appendChild(field("구분", sel(KINDS,a.kind,function(v){a.kind=v; if(v==="정시")a.type="정시"; a.c6=(v==="수시"&&!a.jc); save(st); render();})));
     settings.appendChild(field("대학 구분", sel(["4년제","전문대"],a.jc?"전문대":"4년제",function(v){
       a.jc=(v==="전문대"); a.c6=(a.kind==="수시"&&!a.jc); if(a.jc) a.group=""; save(st); render(); })));
-    settings.appendChild(field("전형유형", sel(TYPES,a.type,function(v){a.type=v; save(st); render();})));
-    if(a.kind==="수시"){
+    var typeOpts=a.jc&&a.kind==="수시"?JC_TYPES:TYPES;
+    if(typeOpts.indexOf(a.type)<0) typeOpts=typeOpts.concat(a.type||[]);
+    settings.appendChild(field("전형유형", sel(typeOpts,a.type,function(v){a.type=v; save(st); render();})));
+    if(a.kind==="수시"&&(!a.jc||isRec(a))){
       var rf=field("학교장추천", sel(["아님","학교장추천"],isRec(a)?"학교장추천":"아님",function(v){a.rec=(v==="학교장추천"); save(st); render();}));
       rf.title="전형명에 '학교장추천'이 있으면 저절로 고릅니다. 다르면 여기서 바꾸세요."; settings.appendChild(rf);
     }
@@ -3095,7 +3134,9 @@ function addApp(st,kind,jc){
   editAppId=uid();   // 새 지원은 고치는 칸을 열어 둔 채로 보여준다
   st.apps.push({id:editAppId,kind:kind,jc:!!jc,univ:"",major:"",jh:"",type:kind==="정시"?"정시":(jc?"교과":"학종"),
     c6:kind==="수시"&&!jc,itv:"",ann:"",due:"",status:"지원완료",rank:"",note:"",
-    mreq:"",mmet:kind==="수시"?"미정":"해당없음"});
+    mreq:"",mmet:kind==="수시"&&!jc?"미정":"해당없음"});
+  // 전문대 수시는 10월이 지나면 2차 모집이 대부분이다
+  if(jc&&kind==="수시") st.apps[st.apps.length-1].round=ymdNow()>=YEAR-1+"-10-01"?"2차":"1차";
   save(st); render();
 }
 
@@ -3391,6 +3432,8 @@ function saveIcs(ev, label){
 }
 /* ── 2027학년도 공통 일정 ── 대학별 세부 일정은 각 모집요강이 우선 */
 var KEYDATES=[
+  {id:"c-app1", s:"2026-09-07", e:"2026-09-30", t:"전문대 수시 1차 원서 접수"},
+  {id:"c-app2", s:"2026-11-11", e:"2026-11-25", t:"전문대 수시 2차 원서 접수"},
   {id:"csat",   s:"2026-11-19", t:"대학수학능력시험"},
   {id:"score",  s:"2026-12-11", t:"수능 성적 통지"},
   {id:"s-ann",  s:"2026-12-18", t:"수시 합격자 발표 마감"},
@@ -3398,6 +3441,7 @@ var KEYDATES=[
   {id:"s-add",  s:"2026-12-29", time:"18:00", t:"수시 충원 합격 통보 마감"},
   {id:"s-addr", s:"2026-12-30", t:"수시 충원 등록 마감(대학별 시각)"},
   {id:"j-app",  s:"2027-01-04", e:"2027-01-07", t:"정시 원서 접수(대학별 3일 이상)"},
+  {id:"c-japp", s:"2027-01-04", e:"2027-01-20", t:"전문대 정시 원서 접수(대학별)"},
   {id:"j-ga",   s:"2027-01-11", e:"2027-01-17", t:"정시 가군 전형"},
   {id:"j-na",   s:"2027-01-18", e:"2027-01-24", t:"정시 나군 전형"},
   {id:"j-da",   s:"2027-01-25", e:"2027-01-31", t:"정시 다군 전형"},
@@ -3684,7 +3728,7 @@ function renderTodo0(host, arr, showClass){
     row.appendChild(el("span","sub",[(a.jc?"전문대 ":"")+shortUniv(a.univ), shortMajor(a.major), a.kind==="정시"?(a.group&&!a.jc?a.group+"군":"정시"):jhText(a)].filter(Boolean).join(" · ")));
     var src=/^(ann1?|itv)$/.test(e.kind)&&announcementLink(a,e.kind); if(src) row.appendChild(src);
     if(e.late) row.appendChild(el("span","late",e.late+"일 지남"));
-    var opts=e.kind==="due"?["충원대기","충원합","불합격","등록완료","등록포기"]:e.kind==="ann1"?["지원완료","1단계합","1단계불"]:STATUSES;
+    var opts=e.kind==="due"?["충원대기","충원합","불합격","등록완료","등록포기"]:e.kind==="ann1"?["지원완료","1단계합","1단계불"]:statusList(a);
     curCls=s.cls;
     row.appendChild(sel(opts,a.status||"지원완료",function(v){ a.status=v; save(st0(s)); render(); }));
     host.appendChild(row);
@@ -3762,7 +3806,7 @@ function renderBulk(host, arr, showClass, S, btnId){
     var one=S.mode==="date"&&dateKey(announcement(a,"ann1"))===S.sel&&dateKey(announcement(a,"ann"))!==S.sel;
     row.appendChild(el("span","sub",[S.mode==="date"?(a.jc?"전문대 ":"")+shortUniv(a.univ):"", shortMajor(a.major), a.kind==="정시"?(a.group?a.group+"군":"정시"):jhText(a), one?"1단계 발표":""].filter(Boolean).join(" · ")));
     var sp=el("span","bsp"), se=document.createElement("select"); se.disabled=off; se.setAttribute("aria-label",(s.name||"")+" "+shortUniv(a.univ)+" 결과");
-    STATUSES.forEach(function(v){ var op=document.createElement("option"); op.value=v; op.textContent=v; if(v===(a.status||"지원완료")) op.selected=true; se.appendChild(op); });
+    statusList(a).forEach(function(v){ var op=document.createElement("option"); op.value=v; op.textContent=v; if(v===(a.status||"지원완료")) op.selected=true; se.appendChild(op); });
     var find=function(){ var t=st0(s); return {t:t, a:(t.apps||[]).filter(function(y){ return y.id===a.id; })[0]}; };
     se.onchange=function(){ var f=find(); if(!f.a) return; remember("결과 입력"); f.a.status=se.value; save(f.t); showClass?renderAll():render(); };
     sp.appendChild(se);
@@ -7670,7 +7714,7 @@ function attachDb(x, onErr){
 
 /* 로컬(file://)에서만 열리는 테스트용 통로. 게시된 페이지(https)에서는 만들어지지 않는다. */
 try{ if(location.protocol==="file:"||location.hostname==="localhost"){
-  window.__dev={openGate:codeGate,suggestedTrackType:suggestedTrackType, applicationSuggestions:applicationSuggestions, examKind:examKind, univSchedText:univSchedText, kindName:kindName, mapStatus:mapStatus, mapMin:mapMin, mapType:mapType, announcement:announcement, nextAdd:nextAdd, officialAdd:officialAdd, itvDate:itvDate, daysTo:daysTo, renderTodo:renderTodo,
+  window.__dev={openGate:codeGate,suggestedTrackType:suggestedTrackType, applicationSuggestions:applicationSuggestions, examKind:examKind, univSchedText:univSchedText, kindName:kindName, mapStatus:mapStatus, mapMin:mapMin, mapType:mapType, announcement:announcement, nextAdd:nextAdd,jcRound:jcRound, officialAdd:officialAdd, itvDate:itvDate, daysTo:daysTo, renderTodo:renderTodo,
     parseDate:parseDate, parseYN:parseYN, pickStudents:pickStudents,
     parseDelimited:parseDelimited, readApps:readApps, pdfTableRows:pdfTableRows, last:function(){ return lastRead; },
     checkStudent:checkStudent, parseMin:parseMin, judgeMin:judgeMin, rowsFromPdf:rowsFromPdf,
