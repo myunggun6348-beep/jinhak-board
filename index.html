@@ -335,6 +335,7 @@ body.landing .gate{margin-top:10px}
 .alert.kgrp li{display:flex; gap:10px; align-items:baseline; color:var(--ink-2); line-height:1.5}
 .alert.kgrp .who{flex:none; border:0; background:none; padding:0; font:inherit; font-weight:700; color:var(--ink); cursor:pointer}
 .alert.kgrp .who:hover{text-decoration:underline}
+.alert.kgrp .kack{flex:none; margin-left:auto; font-size:12px; padding:2px 10px; min-height:0}
 .alert.kgrp .khint{grid-column:2; font-size:12px; color:var(--ink-3); line-height:1.5}
 @media (max-width:640px){ .alert.kgrp{grid-template-columns:1fr} .alert.kgrp .khead{flex-direction:row; align-items:center} .alert.kgrp .khint{grid-column:1} .alert.kgrp li{flex-wrap:wrap; gap:2px 8px} }
 @media (max-width:560px){ .alert.grp{grid-template-columns:1fr} .alert.grp .stu{flex-direction:row; align-items:baseline; gap:8px} }
@@ -1777,7 +1778,16 @@ function statusClass(s){
 }
 
 /* ── the five checks ───────────────────────── */
-function checkStudent(st){
+// 담임이 '확인'을 누른 경고는 숨긴다. 내용(학교·날짜·상태)이 바뀌면 다시 뜬다. 긴급 경고는 숨기지 않는다.
+function warnKey(w){ return w.code+"|"+w.msg; }
+function checkStudent(st){ var ack=st.ack||[]; return checkAll(st).filter(function(w){ return w.lv==="crit"||ack.indexOf(warnKey(w))<0; }); }
+function ackWarn(st,w){
+  remember("경고 확인");
+  var live=checkAll(st).map(warnKey);
+  st.ack=(st.ack||[]).filter(function(k){ return live.indexOf(k)>=0; }).concat(warnKey(w));
+  save(st); render();
+}
+function checkAll(st){
   var out=[], apps=st.apps||[];
   var six=0, passed=0, reg=0, jungsi=0, itv={};
   apps.forEach(function(a){
@@ -2474,7 +2484,9 @@ function renderAlerts(host, arr, showClass){
     k.rows.slice(0,open?k.rows.length:LIMIT).forEach(function(r){
       var li=document.createElement("li"), who=el("button","who",(showClass&&r.s.cls?r.s.cls+"반 ":"")+(r.s.name||""));
       who.type="button"; who.title="이 학생 보기"; who.onclick=function(){ goStudent(r.s); };
-      li.appendChild(who); li.appendChild(el("span",null,same?r.head:r.w.msg)); ul.appendChild(li);
+      li.appendChild(who); li.appendChild(el("span",null,same?r.head:r.w.msg));
+      if(r.w.lv!=="crit"&&canEditWait(r.s)){ var ok=el("button","ghost kack","확인"); ok.type="button"; ok.title="확인했으면 이 경고를 숨깁니다(내용이 바뀌면 다시 표시)"; ok.onclick=function(){ ackWarn(r.s,r.w); }; li.appendChild(ok); }
+      ul.appendChild(li);
     });
     if(k.rows.length>LIMIT){ var m=el("button","linkbtn",open?"접기":(k.rows.length-LIMIT)+"명 더 보기"); m.onclick=function(){ alertsOpen[k.code]=!open; render(); }; var lm=document.createElement("li"); lm.appendChild(m); ul.appendChild(lm); }
     box.appendChild(ul);

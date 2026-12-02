@@ -186,6 +186,17 @@ function buildTestPage() {
   check("전문대 교과는 고사 없음, 면접 전형유형은 면접", jc.exam, ["없음","면접"]);
   check("전문대 정시 원서 접수 일정", jc.jungsiDue, "2027-01-20");
 
+  const ack = await p.evaluate(() => {
+    const d=window.__dev, ap=(id,univ)=>({id,kind:"수시",univ,major:"경영학과",jh:"면접",type:"학종",examKind:"면접",c6:true,status:"지원완료",itv:"2026-11-28"});
+    const st={id:"ack-student",cls:2,name:"확인 학생",apps:[ap("x1","부산대학교"),ap("x2","경북대학교")]};
+    const w=d.checkStudent(st).find(x=>x.code==="면접중복");
+    st.ack=[w.code+"|"+w.msg];
+    const hidden=!d.checkStudent(st).some(x=>x.code==="면접중복");
+    st.apps.push(ap("x3","동아대학교"));
+    return [hidden, d.checkStudent(st).some(x=>x.code==="면접중복")];
+  });
+  check("경고 확인: 누른 경고는 숨기고, 내용이 바뀌면 다시 표시", ack, [true,true]);
+
   const exams = await p.evaluate(() => {
     const d=window.__dev, previous=Date.now;
     Date.now=()=>Date.parse("2026-11-26T09:00:00+09:00");
