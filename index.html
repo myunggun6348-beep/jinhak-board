@@ -7713,7 +7713,8 @@ function attachDb(x, onErr){
           updatedAt:body.updatedAt, updatedBy:body.updatedBy, updatedName:body.updatedName, fate:body.fate,
           log:Array.isArray(body.log)?JSON.parse(JSON.stringify(body.log)):undefined,
           notes:Array.isArray(body.notes)?JSON.parse(JSON.stringify(body.notes)):undefined,
-          jcand:body.jcand&&typeof body.jcand==="object"?JSON.parse(JSON.stringify(body.jcand)):undefined});
+          jcand:body.jcand&&typeof body.jcand==="object"?JSON.parse(JSON.stringify(body.jcand)):undefined,
+          ack:Array.isArray(body.ack)?body.ack.filter(function(k){ return typeof k==="string"; }):undefined});
       });
       students=next;
       resetBase();
