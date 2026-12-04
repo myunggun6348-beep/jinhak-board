@@ -305,6 +305,9 @@ body.landing .gate{margin-top:10px}
   border:1px solid var(--line-2); background:var(--surface); color:var(--ink-2);
   padding:6px 14px; border-radius:999px; font-size:13px; font-weight:500;
 }
+.jc-chips{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.jc-chips .chip{padding:5px 12px; font-size:12px}
+.jc-sep{width:1px; height:18px; background:var(--line-2); margin:0 4px}
 .chip[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700}
 
 /* ── alert strip ───────────────────────────── */
@@ -1264,7 +1267,9 @@ var YEAR = 2027;
 var CLASSES = [1,2,3,4,5,6,7,8,9,10];
 var KINDS = ["수시","정시"];
 var TYPES = ["학종","교과","논술","실기","정시"];
-var JC_TYPES = ["교과","면접","실기"];   // 전문대 수시: 학생부·면접·실기 위주
+var JC_TYPES = ["교과","면접","실기"];
+// 전문대 수시에서 흔한 전형 이름(대학마다 조금씩 달라 직접 고칠 수 있다)
+var JC_TRACKS = ["일반고","특성화고","대학자체기준","면접","실기","전문대졸 이상","만학도","농어촌","기초생활수급자"];   // 전문대 수시: 학생부·면접·실기 위주
 // 전문대 수시 모집 차수: 직접 고른 값, 없으면 전형명의 '2차', 그래도 없으면 1차
 function jcRound(a){
   if(!a.jc||a.kind!=="수시") return "";
@@ -2903,7 +2908,7 @@ function suggestedTrackType(university,track,kind,original){
   if(original) add(original);
   return types.size===1?Array.from(types)[0]:null;
 }
-function applicationSuggestions(kind,university,query,original){
+function applicationSuggestions(kind,university,query,original,jcOnly){
   var choices=new Map(), universityKey=univKey(university);
   function add(a,fromStudent){
     var value=String((kind==="univ"?a.univ:kind==="track"?a.jh:a.major)||"").trim();
@@ -2918,7 +2923,7 @@ function applicationSuggestions(kind,university,query,original){
     add(a,fromStudent);
   });
   if(kind!=="univ"&&original) add(original,false);
-  if(kind==="univ") Object.keys(ADMISSION_2027).forEach(function(name){add({univ:name},false);});
+  if(kind==="univ"){ JC_ALL.forEach(function(name){add({univ:name},false);}); Object.keys(ADMISSION_2027).forEach(function(name){add({univ:name},false);}); }
   var q=suggestionText(query);
   return Array.from(choices.values()).map(function(item){
     var terms=[item.value];
@@ -2930,8 +2935,9 @@ function applicationSuggestions(kind,university,query,original){
     item.score=normalized.some(function(t){return t===q;})?0:normalized.some(function(t){return t.indexOf(q)===0;})?1:2;
     item.hit=!q||normalized.some(function(t){return t.indexOf(q)>=0;});
     return item;
-  }).filter(function(item){return item.hit;}).sort(function(x,y){
-    return x.score-y.score||y.used-x.used||x.value.localeCompare(y.value,"ko");
+  }).filter(function(item){return item.hit&&(!jcOnly||isJcName(item.value));}).sort(function(x,y){
+    var near=function(i){ return jcOnly?(jcKeys()[i.key.split("|")[0]]||3):0; };
+    return x.score-y.score||y.used-x.used||near(x)-near(y)||x.value.localeCompare(y.value,"ko");
   }).slice(0,6).map(function(item){return item.value;});
 }
 function suggestInput(input,provider,emptyText,onPick){
@@ -3010,7 +3016,7 @@ function appEditor(st,a,w){
       var grid=el("div","grid"); section.appendChild(grid); box.appendChild(section); return grid;
     }
     var g=el("div","grid core-grid");
-    var universityInput=txt(a.univ,a.jc?"동의과학대학교":"부산대학교",function(v){a.univ=v; refreshPanels=true; fillMin(st); fillExam(st); save(st,true); render();});
+    var universityInput=txt(a.univ,a.jc?"동의과학대학교":"부산대학교",function(v){a.univ=v; if(!a.jc&&isJcName(v)) toJc(a); refreshPanels=true; fillMin(st); fillExam(st); save(st,true); render();});
     var majorInput=txt(a.major,"수학교육과",function(v){a.major=v; refreshPanels=true; fillMin(st); fillExam(st); save(st,true); render();});
     var originalChoice={studentId:st.id,appId:a.id,univ:a.univ,major:a.major,jh:a.jh,type:a.type,kind:a.kind};
     var trackInput=txt(a.jh,"학생부종합(일반)",function(v){
@@ -3018,7 +3024,7 @@ function appEditor(st,a,w){
       fillMin(st); fillExam(st); save(st,true); render();
     });
     var universityField=field("대학",universityInput), majorField=field("학과·모집단위",majorInput), trackField=field("전형명",trackInput);
-    universityField.appendChild(suggestInput(universityInput,function(q){return applicationSuggestions("univ","",q);},function(){return "목록에 없는 대학도 직접 입력할 수 있습니다.";},function(){majorInput.focus();majorInput.select();}));
+    universityField.appendChild(suggestInput(universityInput,function(q){return applicationSuggestions("univ","",q,null,a.jc);},function(){return a.jc?"전국 전문대 목록에 없는 학교입니다. 직접 입력할 수 있습니다.":"목록에 없는 대학도 직접 입력할 수 있습니다.";},function(){majorInput.focus();majorInput.select();}));
     majorField.appendChild(suggestInput(majorInput,function(q){return applicationSuggestions("major",universityInput.value.trim(),q,originalChoice);},function(){return universityInput.value.trim()?"등록된 학과 후보가 없습니다. 직접 입력할 수 있습니다.":"대학을 먼저 입력하면 해당 대학의 학과를 추천합니다.";},function(){trackInput.focus();}));
     trackField.appendChild(suggestInput(trackInput,function(q){return applicationSuggestions("track",universityInput.value.trim(),q,originalChoice);},function(){return universityInput.value.trim()?"등록된 전형 후보가 없습니다. 직접 입력할 수 있습니다.":"대학을 먼저 입력하면 해당 대학의 전형을 추천합니다.";},function(){
       pendingRender=false; render();
@@ -3027,8 +3033,15 @@ function appEditor(st,a,w){
     g.appendChild(universityField); g.appendChild(majorField); g.appendChild(trackField);
     if(a.kind==="정시"&&!a.jc) g.appendChild(field("군", sel([""].concat(GROUPS),a.group||"",function(v){a.group=v; save(st); render();})));
     if(a.jc&&a.kind==="수시"){
-      var rd=field("모집 차수", sel(["1차","2차"],jcRound(a),function(v){a.round=v; save(st,true); render();}));
-      rd.title="전문대 수시 1차(9월 접수)와 2차(11월 접수)는 발표일이 다릅니다"; g.appendChild(rd);
+      // 전문대: 차수와 흔한 전형 이름은 눌러서 고른다
+      var pick=el("div","f wide jc-pick"), chips=el("div","jc-chips");
+      pick.appendChild(el("label",null,"모집 차수 · 전형 고르기"));
+      var chip=function(text,on,act,title){ var b=el("button","chip",text); b.type="button"; b.disabled=ro(); b.setAttribute("aria-pressed",String(on)); if(title) b.title=title;
+        b.onclick=function(){ remember("수정"); act(); fillMin(st); fillExam(st); save(st,true); render(); }; chips.appendChild(b); };
+      ["1차","2차"].forEach(function(r){ chip("수시"+r,jcRound(a)===r,function(){ a.round=r; },r==="1차"?"9월에 원서를 낸 모집":"11월에 원서를 낸 모집"); });
+      chips.appendChild(el("span","jc-sep"));
+      JC_TRACKS.forEach(function(t){ chip(t,a.jh===t,function(){ if(!a.round) a.round=jcRound(a); a.jh=t; a.type=t==="면접"?"면접":t==="실기"?"실기":"교과"; }); });
+      pick.appendChild(chips); g.appendChild(pick);
     }
     if(a.kind==="정시") g.appendChild(field("원서 접수", sel(["접수 전","접수 완료"],a.filed?"접수 완료":"접수 전",function(v){ if(v==="접수 완료") a.filed=true; else delete a.filed; save(st); render(); })));
     box.appendChild(g);
@@ -3087,7 +3100,7 @@ function appEditor(st,a,w){
     var settings=panel("settings","추가 설정·메모",function(){return [a.kind,a.jc?"전문대":"4년제",a.type,a.note?"메모 있음":""].filter(Boolean).join(" · ");});
     settings.appendChild(field("구분", sel(KINDS,a.kind,function(v){a.kind=v; if(v==="정시")a.type="정시"; a.c6=(v==="수시"&&!a.jc); save(st); render();})));
     settings.appendChild(field("대학 구분", sel(["4년제","전문대"],a.jc?"전문대":"4년제",function(v){
-      a.jc=(v==="전문대"); a.c6=(a.kind==="수시"&&!a.jc); if(a.jc) a.group=""; save(st); render(); })));
+      if(v==="전문대") toJc(a); else { a.jc=false; a.c6=(a.kind==="수시"); delete a.round; } save(st); render(); })));
     var typeOpts=a.jc&&a.kind==="수시"?JC_TYPES:TYPES;
     if(typeOpts.indexOf(a.type)<0) typeOpts=typeOpts.concat(a.type||[]);
     settings.appendChild(field("전형유형", sel(typeOpts,a.type,function(v){a.type=v; save(st); render();})));
@@ -3140,6 +3153,14 @@ function addRow(d,st){
   add.appendChild(b1); add.appendChild(b2); add.appendChild(b4); add.appendChild(b5); add.appendChild(b6); add.appendChild(b3);
   d.appendChild(add);
 }
+// 전문대로 바꾼다: 6장 제한·군에서 빼고, 수시면 전문대 전형유형과 차수(10월부터는 2차가 대부분)를 잡는다
+function toJc(a){
+  a.jc=true; a.c6=false; a.group="";
+  if(a.kind!=="수시") return;
+  if(JC_TYPES.indexOf(a.type)<0) a.type="교과";
+  if(!a.round&&!/[12]\s*차/.test(a.jh||"")) a.round=ymdNow()>=YEAR-1+"-10-01"?"2차":"1차";
+  if(!a.mreq&&(!a.mmet||a.mmet==="미정")) a.mmet="해당없음";
+}
 function addApp(st,kind,jc){
   remember(jc?"전문대 지원 추가":"지원 추가");
   st.apps=st.apps||[];
@@ -3148,7 +3169,7 @@ function addApp(st,kind,jc){
     c6:kind==="수시"&&!jc,itv:"",ann:"",due:"",status:"지원완료",rank:"",note:"",
     mreq:"",mmet:kind==="수시"&&!jc?"미정":"해당없음"});
   // 전문대 수시는 10월이 지나면 2차 모집이 대부분이다
-  if(jc&&kind==="수시") st.apps[st.apps.length-1].round=ymdNow()>=YEAR-1+"-10-01"?"2차":"1차";
+  if(jc) toJc(st.apps[st.apps.length-1]);
   save(st); render();
 }
 
@@ -3259,6 +3280,13 @@ function majorBase(m){ return String(m||"").replace(/\s*\(.*$/,"").trim(); }
 function majorKey(m){ return sameKey(majorBase(m).replace(/(학과|학부|전공|과)$/,"")); }
 // 줄임말 → 정식 줄임(shortUniv 결과 기준). 캠퍼스 표기 (국제)(WISE) 등은 shortUniv 가 남긴다.
 var UNIV_ALIAS={"부산외대":"부산외국어대","한국외대":"한국외국어대","서울과기대":"서울과학기술대","한국해양대":"한국해양대","경상대":"경상국립대","부경대":"부경대","금오공대":"금오공과대","경국대":"안동대","국립경국대":"안동대","한경대":"한경국립대","부산교대":"부산교육대","진주교대":"진주교육대","대구교대":"대구교육대","부산과기대":"부산과학기술대","부산여대":"부산여자대","울산과기원":"울산과학기술원","UNIST":"울산과학기술원","KAIST":"한국과학기술원","GIST":"광주과학기술원","DGIST":"대구경북과학기술원","포스텍":"포항공과대","POSTECH":"포항공과대"};
+// 전국 전문대학(위키백과 '대한민국의 전문대학 목록' 2026-04 기준 + 경남도립 2곳). 부산·울산·경남을 먼저 보인다.
+var JC_NEAR="경남정보대학교 거제대학교 김해대학교 대동대학교 동의과학대학교 마산대학교 부산경상대학교 부산과학기술대학교 부산보건대학교 부산여자대학교 부산예술대학교 연암공과대학교 울산과학대학교 진주보건대학교 창원문성대학 춘해보건대학교 한국승강기대학교 경남도립거창대학 경남도립남해대학".split(" ");
+var JC_ALL=JC_NEAR.concat("가톨릭상지대학교 강동대학교 강릉영동대학교 강원도립대학교 경기과학기술대학교 경민대학교 경복대학교 경북과학대학교 경북보건대학교 경북전문대학교 경인여자대학교 계명문화대학교 계원예술대학교 고구려대학교 광양보건대학교 광주보건대학교 구미대학교 국제대학교 군산간호대학교 군장대학교 기독간호대학교 김포대학교 농협대학교 대경대학교 대구공업대학교 대구과학대학교 대구보건대학교 대덕대학교 대림대학교 대원대학교 대전과학기술대학교 대전보건대학교 동강대학교 동남보건대학교 동서울대학교 동아방송예술대학교 동아보건대학교 동양미래대학교 동원과학기술대학교 동원대학교 두원공과대학교 명지전문대학 목포과학대학교 문경대학교 배화여자대학교 백석문화대학교 백제예술대학교 부천대학교 삼육보건대학교 서영대학교 서울여자간호대학 서울예술대학교 서일대학교 서정대학교 선린대학교 성덕대학교 세경대학교 송곡대학교 송호대학교 수성대학교 수원과학대학교 수원여자대학교 순천제일대학교 숭의여자대학교 신구대학교 신성대학교 신안산대학교 아주자동차대학교 안동과학대학교 안산대학교 여주대학교 연성대학교 연암대학교 영남외국어대학 영남이공대학교 영진전문대학교 오산대학교 용인예술과학대학교 우송정보대학 웅지세무대학교 원광보건대학교 유한대학교 인덕대학교 인하공업전문대학 장안대학교 재능대학교 전남과학대학교 전북과학대학교 전주기전대학 전주비전대학교 제주관광대학교 제주한라대학교 조선간호대학교 조선이공대학교 청강문화산업대학교 청암대학교 충남도립대학교 충북도립대학 충북보건과학대학교 충청대학교 포항대학교 한국골프과학기술대학교 한국관광대학교 한국농수산대학교 한국영상대학교 한림성심대학교 한양여자대학교 한영대학교 혜전대학교 호산대학교".split(" "));
+var jcKeySet=null;
+function jcKeys(){ if(!jcKeySet){ jcKeySet={}; JC_ALL.forEach(function(n,i){ jcKeySet[univKey(n).split("|")[0]]=i<JC_NEAR.length?1:2; }); } return jcKeySet; }
+// 전문대 이름인가: 목록에 있거나 이름이 '…전문대(학)'로 끝나면
+function isJcName(u){ var k=univKey(u||"").split("|")[0]; return !!(k&&jcKeys()[k])||/전문대(학교?)?\s*$/.test(String(u||"").trim()); }
 var BRANCH=/^(국제|WISE|글로컬|미래|ERICA|세종|원주|천안|안성|다빈치|죽전|거제|서산|아산|충주|삼척|경주|글로벌|메디컬|제2)/i;
 function univKey(u){
   var k=shortUniv(u).replace(/대학$/,"대");
@@ -6275,7 +6303,7 @@ function pushApp(res, no, name, f, cls){
   }
   var ry=parseYN(f.rec);
   var given={status:!!st, type:!!(mapType(f.type)||mapType(f.jh)), c6:yn!==null};
-  res.apps.push({no:String(no||""), name:String(name||""), cls:cls||null, given:given, app:{id:uid(), kind:kind, jc:/전문/.test(str(f.found)), univ:str(f.univ),
+  res.apps.push({no:String(no||""), name:String(name||""), cls:cls||null, given:given, app:{id:uid(), kind:kind, jc:/전문/.test(str(f.found))||isJcName(str(f.univ)), univ:str(f.univ),
     major:str(f.major), jh:str(f.jh)||(kind==="수시"?str(f.type):""),
     type:mapType(f.type)||mapType(f.jh)||(kind==="정시"?"정시":"학종"),
     group:(function(){var g=norm(f.group).replace(/군$/,""); return /^[가나다]$/.test(g)?g:"";})(),
@@ -7727,7 +7755,7 @@ function attachDb(x, onErr){
 
 /* 로컬(file://)에서만 열리는 테스트용 통로. 게시된 페이지(https)에서는 만들어지지 않는다. */
 try{ if(location.protocol==="file:"||location.hostname==="localhost"){
-  window.__dev={openGate:codeGate,suggestedTrackType:suggestedTrackType, applicationSuggestions:applicationSuggestions, examKind:examKind, univSchedText:univSchedText, kindName:kindName, mapStatus:mapStatus, mapMin:mapMin, mapType:mapType, announcement:announcement, nextAdd:nextAdd,jcRound:jcRound, officialAdd:officialAdd, itvDate:itvDate, daysTo:daysTo, renderTodo:renderTodo,
+  window.__dev={openGate:codeGate,suggestedTrackType:suggestedTrackType, applicationSuggestions:applicationSuggestions, examKind:examKind, univSchedText:univSchedText, kindName:kindName, mapStatus:mapStatus, mapMin:mapMin, mapType:mapType, announcement:announcement, nextAdd:nextAdd,jcRound:jcRound,isJcName:isJcName,toJc:toJc, officialAdd:officialAdd, itvDate:itvDate, daysTo:daysTo, renderTodo:renderTodo,
     parseDate:parseDate, parseYN:parseYN, pickStudents:pickStudents,
     parseDelimited:parseDelimited, readApps:readApps, pdfTableRows:pdfTableRows, last:function(){ return lastRead; },
     checkStudent:checkStudent, parseMin:parseMin, judgeMin:judgeMin, rowsFromPdf:rowsFromPdf,

@@ -186,6 +186,21 @@ function buildTestPage() {
   check("전문대 교과는 고사 없음, 면접 전형유형은 면접", jc.exam, ["없음","면접"]);
   check("전문대 정시 원서 접수 일정", jc.jungsiDue, "2027-01-20");
 
+  const jcPick = await p.evaluate(() => {
+    const d=window.__dev, a={kind:"수시",univ:"",jh:"",type:"학종",c6:true,mmet:"미정"};
+    d.toJc(a);
+    return {
+      names:["동의과학대학교","영진전문대학교","인하공업전문대학","부산대학교","동아대학교(부산)","OO전문대학"].map(d.isJcName),
+      only:d.applicationSuggestions("univ","","부산",null,true),
+      all:d.applicationSuggestions("univ","","부산",null,false).some(x=>/부산대/.test(x)),
+      toJc:[a.jc,a.c6,a.type,a.mmet,!!a.round]
+    };
+  });
+  check("전문대 이름 알아보기: 목록·'…전문대학'은 전문대, 4년제는 아님", jcPick.names, [true,true,true,false,false,true]);
+  check("전문대 추가 때 대학 추천은 전문대만", jcPick.only.every(x=>/부산(경상|과학기술|보건|여자|예술)대학교/.test(x))&&jcPick.only.length>0, true);
+  check("4년제 추가 때는 4년제도 추천", jcPick.all, true);
+  check("전문대로 바꾸면 6장 제외·교과·최저 해당없음·차수", jcPick.toJc, [true,false,"교과","해당없음",true]);
+
   const ack = await p.evaluate(() => {
     const d=window.__dev, ap=(id,univ)=>({id,kind:"수시",univ,major:"경영학과",jh:"면접",type:"학종",examKind:"면접",c6:true,status:"지원완료",itv:"2026-11-28"});
     const st={id:"ack-student",cls:2,name:"확인 학생",apps:[ap("x1","부산대학교"),ap("x2","경북대학교")]};
@@ -303,7 +318,7 @@ function buildTestPage() {
     check("유형이 충돌하거나 불명확한 전형은 임의 분류하지 않음", inferred, [null,null,"정시",null]);
     const scope=await x.evaluate(()=>{
       const d=window.__dev;
-      return [d.applicationSuggestions("major","동국대학교(WISE)","한의"),d.applicationSuggestions("major","동국대학교(서울)","한의"),d.applicationSuggestions("major","동아대학교","물리"),d.applicationSuggestions("univ","","동아").length];
+      return [d.applicationSuggestions("major","동국대학교(WISE)","한의"),d.applicationSuggestions("major","동국대학교(서울)","한의"),d.applicationSuggestions("major","동아대학교","물리"),d.applicationSuggestions("univ","","동아").filter(u=>/^동아대/.test(u)).length];
     });
     check("학과 추천: 대학·캠퍼스 구분 및 대학 이름 중복 제거", scope, [["한의예과"],[],[],1]);
     await univ.fill("부산외대"); await univ.press("ArrowDown");
