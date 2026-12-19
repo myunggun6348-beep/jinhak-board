@@ -426,6 +426,19 @@ body.landing .gate{margin-top:10px}
 .qres{margin-left:auto; display:inline-flex; flex-wrap:wrap; gap:4px; align-items:center}
 .qres .qb{border:1px solid var(--line-2); background:var(--surface); border-radius:6px; padding:3px 10px; font:inherit; font-size:12px; font-weight:700; cursor:pointer}
 .qres .qb.ok{color:var(--ok)} .qres .qb.wait{color:var(--warn)} .qres .qb.bad{color:var(--bad)}
+.sstep{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.sstep .sstate{white-space:nowrap}
+.sstep .sbtns{display:inline-flex; flex-wrap:wrap; gap:4px}
+.sstep .qb{border:1px solid var(--line-2); background:var(--surface); border-radius:6px; padding:4px 11px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; min-height:30px}
+.sstep .qb:hover:not(:disabled){border-color:currentColor}
+.sstep .qb:disabled{opacity:.45; cursor:default}
+.sstep .qb.ok{color:var(--ok)} .sstep .qb.wait{color:var(--warn)} .sstep .qb.bad{color:var(--bad)}
+.sstep .sother{font-size:12px; color:var(--ink-3)}
+.sstep .sother[open]{flex-basis:100%}
+.sstep .sother summary{cursor:pointer; width:max-content}
+.sstep .sother select{margin-top:4px}
+.sstep .sundo{font-size:12px}
+@media(max-width:640px){.sstep .qb{min-height:40px; padding:6px 12px}}
 .qres .qb:hover{background:var(--surface-2)} .qres .qb:disabled{opacity:.5; cursor:default}
 .today .wait-summary{flex-basis:100%}
 .today .qres button[aria-haspopup="dialog"]{min-height:30px}
@@ -2894,10 +2907,8 @@ function detail(st){
       mc.textContent=a.kind==="수시"?(minShort(a.mreq)||"—"):"—";
       if(a.mreq) mc.title=a.mreq+(a.msrc?"\n출처: "+a.msrc:"");
       if(a.kind==="수시"&&a.mmet==="미충족") mc.className="miss";
-      var s=sel(statusList(a),a.status,function(v){a.status=v; save(st); render();});
-      s.onclick=function(e){ e.stopPropagation(); };
-      var sc=tr.insertCell(); sc.appendChild(s);
-      if(rankEligible(a)) sc.appendChild(rankEditor(st,a));
+      var sc=tr.insertCell(); sc.appendChild(statusStep(st,a));
+      if(a.status==="충원대기") sc.appendChild(rankEditor(st,a));
       if(hasWaitInfo(a)){
         var ws=el("div","wait-status");
         if(a.status==="충원대기") ws.appendChild(waitSummary(a,false));
@@ -3810,9 +3821,8 @@ function renderTodo0(host, arr, showClass){
     row.appendChild(el("span","sub",[(a.jc?"전문대 ":"")+shortUniv(a.univ), shortMajor(a.major), a.kind==="정시"?(a.group&&!a.jc?a.group+"군":"정시"):jhText(a)].filter(Boolean).join(" · ")));
     var src=/^(ann1?|itv)$/.test(e.kind)&&announcementLink(a,e.kind); if(src) row.appendChild(src);
     if(e.late) row.appendChild(el("span","late",e.late+"일 지남"));
-    var opts=e.kind==="due"?["충원대기","충원합","불합격","등록완료","등록포기"]:e.kind==="ann1"?["지원완료","1단계합","1단계불"]:statusList(a);
     curCls=s.cls;
-    row.appendChild(sel(opts,a.status||"지원완료",function(v){ a.status=v; save(st0(s)); render(); }));
+    row.appendChild(statusStep(s,a,showClass?renderAll:render));
     host.appendChild(row);
   });
   if(list.length>LIMIT){
@@ -3887,14 +3897,65 @@ function renderBulk(host, arr, showClass, S, btnId){
     var who=el("button","who",(showClass&&s.cls?s.cls+"반 ":"")+(s.no?s.no+" ":"")+(s.name||"")); who.title="이 학생 보기"; who.onclick=function(){ goStudent(s); }; row.appendChild(who);
     var one=S.mode==="date"&&dateKey(announcement(a,"ann1"))===S.sel&&dateKey(announcement(a,"ann"))!==S.sel;
     row.appendChild(el("span","sub",[S.mode==="date"?(a.jc?"전문대 ":"")+shortUniv(a.univ):"", shortMajor(a.major), a.kind==="정시"?(a.group?a.group+"군":"정시"):jhText(a), one?"1단계 발표":""].filter(Boolean).join(" · ")));
-    var sp=el("span","bsp"), se=document.createElement("select"); se.disabled=off; se.setAttribute("aria-label",(s.name||"")+" "+shortUniv(a.univ)+" 결과");
-    statusList(a).forEach(function(v){ var op=document.createElement("option"); op.value=v; op.textContent=v; if(v===(a.status||"지원완료")) op.selected=true; se.appendChild(op); });
-    var find=function(){ var t=st0(s); return {t:t, a:(t.apps||[]).filter(function(y){ return y.id===a.id; })[0]}; };
-    se.onchange=function(){ var f=find(); if(!f.a) return; remember("결과 입력"); f.a.status=se.value; save(f.t); showClass?renderAll():render(); };
-    sp.appendChild(se);
+    var sp=el("span","bsp");
+    sp.appendChild(statusStep(s,a,showClass?renderAll:render,off));
     row.appendChild(sp); host.appendChild(row);
     if(a.status==="충원대기") row.appendChild(rankEditor(s,a));
   });
+}
+/* ── 상태 입력: 다음 단계 버튼 ─────────────────
+   목록 10개에서 고르는 대신, 지금 상태에서 갈 수 있는 다음 단계만 단추로 보인다.
+   드문 경우는 '다른 상태'의 전체 목록으로. 저장 형식(status)은 그대로다. */
+var stepDone={};   // 이 창에서 방금 단추로 바꾼 지원: {id:{prev}} → 줄에 '되돌리기'
+var STEP_RES=[["최초합","합격","ok"],["충원대기","예비","wait"],["불합격","불합격","bad"]];
+function nextSteps(a){
+  var st=a.status||"지원완료";
+  if(st==="지원완료") return a.kind==="수시"&&!a.jc&&announcement(a,"ann1")?[["1단계합","1단계 합","ok"],["1단계불","1단계 불합","bad"]]:STEP_RES;
+  if(st==="1단계합") return [["면접완료","면접 봄",""]].concat(STEP_RES);
+  if(st==="면접완료") return STEP_RES;
+  if(st==="충원대기") return [["충원합","충원 합격","ok"],["불합격","불합격","bad"]];
+  if(st==="최초합"||st==="충원합") return [["등록완료","등록","ok"],["등록포기","등록 포기","bad"]];
+  return [];
+}
+function stepPill(st){
+  return el("span","pill sstate "+(PASS[st]&&st!=="등록포기"||st==="1단계합"?"s-ok":st==="충원대기"?"s-wait":/불/.test(st)||st==="등록포기"?"s-bad":"empty"),st);
+}
+function statusStep(s,a,redraw,offOverride){
+  var box=el("div","sstep"), off=offOverride!=null?offOverride:ro(), cur=a.status||"지원완료", draw=redraw||render;
+  box.onclick=function(e){ e.stopPropagation(); };   // 줄을 눌러 고치기 칸이 열리지 않게
+  box.appendChild(stepPill(cur));
+  var set=function(v,picked){
+    var t=st0(s), x=t&&(t.apps||[]).filter(function(y){ return y.id===a.id; })[0];
+    if(!x||off) return;
+    if(v==="등록완료"){
+      var other=(t.apps||[]).filter(function(y){ return y!==x&&y.status==="등록완료"; })[0];
+      if(other&&!window.confirm(shortUniv(other.univ)+"에 이미 등록완료가 있습니다. 여기도 등록하면 이중등록이 됩니다.\n원래 대학 등록 포기를 먼저 했는지 확인해 주세요. 그래도 등록완료로 바꿀까요?")) return;
+    }
+    if(!picked) remember("결과 입력");   // 목록(sel)은 이미 기억했다
+    stepDone[a.id]={prev:x.status||"지원완료"}; x.status=v; save(t); draw();
+  };
+  var d=stepDone[a.id];
+  if(d&&d.prev!==cur){
+    var u=el("button","linkbtn sundo","되돌리기"); u.type="button"; u.disabled=off; u.title=d.prev+"(으)로 되돌립니다";
+    u.onclick=function(){ var t=st0(s), x=t&&(t.apps||[]).filter(function(y){ return y.id===a.id; })[0]; if(!x||off) return; remember("결과 입력"); x.status=d.prev; delete stepDone[a.id]; save(t); draw(); };
+    box.appendChild(u);
+  }
+  var btns=el("span","sbtns");
+  nextSteps(a).forEach(function(q){
+    var b=el("button","qb "+q[2],q[1]); b.type="button"; b.disabled=off; b.title=(s.name||"")+" "+shortUniv(a.univ)+" → "+q[0];
+    if(q[0]==="충원대기"){
+      b.setAttribute("aria-haspopup","dialog");
+      b.onclick=function(){ var t=st0(s), x=t&&(t.apps||[]).filter(function(y){ return y.id===a.id; })[0]; if(x&&!off) openWait(t,x,"ann",draw); };
+    } else b.onclick=function(){ set(q[0]); };
+    btns.appendChild(b);
+  });
+  if(btns.childNodes.length) box.appendChild(btns);
+  // 드문 경우(1단계 없이 최초합, 잘못 고른 것 바로잡기 등)를 위한 전체 목록
+  var more=document.createElement("details"); more.className="sother";
+  var sm=document.createElement("summary"); sm.textContent=btns.childNodes.length?"다른 상태":"바꾸기"; more.appendChild(sm);
+  var full=sel(statusList(a),cur,function(v){ set(v,true); }); full.disabled=off; full.setAttribute("aria-label",(s.name||"")+" "+shortUniv(a.univ)+" 상태 직접 고르기");
+  more.appendChild(full); box.appendChild(more);
+  return box;
 }
 function rankEligible(a){ return a.status==="충원대기"||!!AWAIT[a.status||"지원완료"]; }
 function parseRank(value){
@@ -4124,7 +4185,7 @@ function waitButton(s,a){
   b.onclick=function(e){ e.stopPropagation(); openWait(s,a); };
   return b;
 }
-function openWait(s,a,quickKind){
+function openWait(s,a,quickKind,redraw){
   var dlg=document.getElementById("waitDlg"), off=!canEditWait(s), before=Object.assign({},a);
   dlg.innerHTML="";
   var title=el("h2",null,off?"충원 정보":quickKind?"충원 대기 입력":"충원 정보 수정"); title.id="waitTitle"; dlg.appendChild(title);
@@ -4184,7 +4245,7 @@ function openWait(s,a,quickKind){
       remember(quickKind?"충원 대기 입력":"충원 정보 수정");
       changed.forEach(function(k){app[k]=fields[k];}); save(current,true);
     }
-    dlg.close(); render();
+    dlg.close(); (redraw||render)();
   };
   dlg.showModal();
 }
