@@ -12,6 +12,8 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const FIX = (f) => path.join(__dirname, "fixtures", f);
+// 테스트 속 '오늘'. 바꾸려면 TEST_NOW=2026-11-01T09:00:00+09:00 처럼 환경 변수로.
+const TEST_NOW = new Date(process.env.TEST_NOW || "2026-11-01T09:00:00+09:00");
 
 let pass = 0, fail = 0;
 function check(label, got, want) {
@@ -49,6 +51,13 @@ function buildTestPage() {
   for (const opt of tries) {
     try { browser = await chromium.launch(opt); break; } catch (e) { if (opt === tries[tries.length - 1]) throw e; }
   }
+  /* 모든 브라우저 페이지의 '오늘'을 TEST_NOW 로 고정한다. 실제 날짜를 쓰면
+     입시 일정(발표일·충원 마감)이 지나는 순간 '결과 미입력' 같은 경고가 붙어
+     테스트가 저절로 깨진다. 시계는 여기서부터 흐르므로 타이머는 그대로 돈다.
+     특정 시점이 필요한 테스트는 page.clock.install 로 따로 덮어쓴다. */
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (opt) => { const c = await newContext(opt); await c.clock.install({ time: TEST_NOW }); return c; };
+  browser.newPage = async (opt) => { const c = await browser.newContext(opt); const pg = await c.newPage(); pg.on("close", () => c.close().catch(() => {})); return pg; };
   const p = await browser.newPage({ viewport: { width: 1200, height: 1200 } });
   const errors = [];
   p.on("pageerror", (e) => errors.push(String(e)));
@@ -159,7 +168,7 @@ function buildTestPage() {
     return [
       n(w("부산대학교")),
       n(w("부산대학교", {addAnn:"2099-01-01T10:00", addMethod:"전화"})),
-      n(w("부산대학교", {addAnn:"2026-11-01"})),
+      n(w("부산대학교", {addAnn:"2026-10-20"})),
       n(w("고려대학교(세종)")), n(w("고려대학교")),
       n(w("연세대학교")), n(w("부산대학교", {kind:"정시"})),
       officialAdd(w("국립부경대학교")).reg
@@ -334,6 +343,7 @@ function buildTestPage() {
     check("등록되지 않은 학과는 자유 입력 안내", [await x.locator('.suggest-list:visible [role=option]').count(),/직접 입력/.test(await x.locator('.suggest-list:visible').innerText())], [0,true]);
     await major.press("Tab");
     await univ.fill("새로운테스트대학교"); await univ.press("Tab"); await major.press("Tab");
+    await x.waitForFunction(() => /새로운테스트대학교/.test(localStorage.getItem("jh.local.students") || ""), null, { timeout: 10000 }).catch(() => {});
     await x.reload(); await x.locator("#rows .rowhead").first().click(); await x.locator(".apptable .arow td:nth-child(2)").first().click();
     check("목록에 없는 대학·학과도 직접 저장하고 다시 열기", [await univ.inputValue(),await major.inputValue()], ["새로운테스트대학교","새로운융합학과"]);
     await univ.fill("동아"); await univ.dispatchEvent("compositionstart"); await univ.dispatchEvent("keydown",{key:"Enter",isComposing:true,keyCode:229}); await univ.dispatchEvent("compositionend");
@@ -933,6 +943,8 @@ function buildTestPage() {
     return x;
   };
   const rowNames = (x) => x.evaluate(() => [...document.querySelectorAll(".row .nm")].map((e) => e.textContent));
+  // 시작 화면 제목이 뜰 때까지(최대 10초) 기다린다. 고정 대기는 느린 PC에서 깨진다.
+  const waitGate = (x) => x.waitForFunction(() => { const b = document.getElementById("banner"), h = b && b.querySelector("h2"); return b && !b.hidden && h && h.textContent; }, null, { timeout: 10000 }).catch(() => {});
   const gateTitle = (x) => x.evaluate(() => { const b = document.getElementById("banner"), h = b.querySelector("h2"); return b.hidden || !h ? "" : h.textContent; });
   const join = async (x, code, name, cls, pw) => {
     await x.evaluate(()=>window.__dev.openGate("","teacher"));
@@ -1186,9 +1198,9 @@ function buildTestPage() {
   await adm.click("#tabAdmin"); await adm.waitForTimeout(500);
   await adm.evaluate(() => { const u = [...document.querySelectorAll("#schoolPanel .uitem")].find((x) => /박담임/.test(x.textContent) && x.querySelector("select[name=cls]") && x.querySelector("select[name=cls]").value === "2" && /빼기/.test(x.textContent)); [...u.querySelectorAll("button")].find((b) => b.textContent === "빼기").click(); }); await t2.waitForTimeout(2500);
   check("관리자가 빼면 담임 화면이 막힘", [await gateTitle(t2), (await rowNames(t2)).includes("김예시")], ["우리 반 진학현황판", false]);
-  await adm.click("#whoChip button >> text=로그아웃"); await adm.waitForTimeout(1500);
+  await adm.click("#whoChip button >> text=로그아웃"); await waitGate(adm);
   check("나가기: 관리자도 코드 잊고 로그아웃해 시작 화면으로", [await gateTitle(adm), await adm.evaluate(() => localStorage.getItem("jh.code"))], ["우리 반 진학현황판", null]);
-  await adm.reload(); await adm.waitForTimeout(1000);
+  await adm.reload(); await waitGate(adm);
   check("나가기: 다시 열어도 시작 화면", await gateTitle(adm), "우리 반 진학현황판");
   const solo = await who({});
   await solo.evaluate(()=>localStorage.setItem("jh.mode","local")); await solo.reload(); await solo.waitForTimeout(500);
@@ -1361,7 +1373,7 @@ function buildTestPage() {
     const g0 = await shown("glance");
     await x.click(".tmenu > summary"); await x.click("#btnView"); await x.uncheck("#viewPanel input[name=view-glance]"); await x.waitForTimeout(100);
     const g1 = await shown("glance");
-    await x.reload(); await x.waitForTimeout(500);
+    await x.reload(); await x.waitForFunction(() => { const g = document.getElementById("glance"); return g && getComputedStyle(g).display === "none"; }, null, { timeout: 5000 }).catch(() => {});
     check("보기 설정: 칸 숨기기, 다시 열어도 기억", [g0, g1, await shown("glance")], [true, false, false]);
     const menu = await x.evaluate(() => { const d = document.querySelector(".tmenu"); return [!d.open, ["btnClassFile", "btnCsv", "btnPrint"].every((id) => d.contains(document.getElementById(id)))]; });
     await x.click(".tmenu > summary"); const opened = await x.$eval(".tmenu", (d) => d.open);
