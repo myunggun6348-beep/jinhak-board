@@ -1363,6 +1363,53 @@ function buildTestPage() {
     check("12/30: 충원 통보 마감 지난 충원 대기·등록 마감 지난 미정은 확인 요청", [t.r.pend.includes("30201:due"), t.r.codes[2], t.r.reg[1]], [true, ["등록 확인"], "move"]);   // 12/30은 충원 등록 마감 당일이라 아직 옮길지 정할 수 있다
     await t.c.close();
   }
+  console.log("\n[상단 정리: 경고 접기·반 고르기·안내 닫기]");
+  {
+    const c = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const x = await c.newPage(); x.on("pageerror", (e) => errors.push(String(e)));
+    await x.clock.install({ time: new Date("2026-12-19T09:00:00+09:00") });   // 예시 학생에게 빨강(충원 마감)과 주황(결과 미입력·최저 미충족) 경고가 함께 있는 날
+    await x.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("jh.cls", "2"); } });
+    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    const state = () => x.evaluate(() => {
+      const al = document.getElementById("alerts"), more = al.querySelector(".alerts-more");
+      return [[...al.children].filter((e) => e.matches(".alert.kgrp.crit")).length > 0, !!more && more.hidden,
+        !!more && [...more.querySelectorAll(".alert.kgrp")].every((g) => !g.classList.contains("crit")),
+        (al.querySelector(".alerts-toggle b") || {}).textContent || ""];
+    });
+    const s0 = await state();
+    check("경고 접기: 빨강은 늘 보이고 나머지는 '확인할 경고 N건' 한 줄로 접힘", [s0[0], s0[1], s0[2], /^확인할 경고 \d+건$/.test(s0[3])], [true, true, true, true]);
+    await x.click(".alerts-toggle");
+    const s1 = await state();
+    await x.reload(); await x.waitForTimeout(500);
+    check("경고 펼치기: 누르면 펼치고, 다시 열어도 기억", [s1[1], (await state())[1]], [false, false]);
+    await x.click(".alerts-toggle");   // 휴대폰 화면의 '확인 필요' 바로가기(데스크톱에서는 숨김)
+    await x.evaluate(() => [...document.querySelectorAll("#classFocus button")].find((b) => /확인 필요/.test(b.textContent)).click());
+    check("'확인 필요' 단추는 접힌 경고를 펼친다", (await state())[1], false);
+    const pick = await x.evaluate(() => { const s = document.getElementById("clsPick"); return [!!s && !!s.closest(".workspace-head"), s && s.value, document.querySelectorAll("#classbar .chip").length]; });
+    await x.selectOption("#clsPick", "3"); await x.waitForTimeout(100);
+    check("반 고르기: 제목 줄의 고르기 상자 하나로 반을 바꿈", [pick, await x.textContent("#workspaceTitle")], [[true, "2", 0], "3학년 3반 진학 현황"]);
+    await x.click("#banner .note-close");
+    const closed = await x.$eval("#banner", (e) => e.hidden);
+    await x.reload(); await x.waitForTimeout(500);
+    check("예시 안내: 한 줄, 닫으면 이 창에서는 다시 안 뜸", [closed, await x.$eval("#banner", (e) => e.hidden)], [true, true]);
+    await c.close();
+  }
+  {
+    // 이 브라우저 저장은 0.3초 모아 쓰므로, 고치자마자 새로고침해도 사라지면 안 된다(창을 떠날 때 마저 저장)
+    const c = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    const x = await c.newPage(); x.on("pageerror", (e) => errors.push(String(e)));
+    await x.addInitScript(() => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("jh.mode", "local"); localStorage.setItem("jh.cls", "2");
+      localStorage.setItem("jh.local.students", JSON.stringify([{ id: "flush", cls: 2, no: "30201", name: "저장확인", apps: [{ id: "f1", kind: "수시", univ: "부산대학교", status: "지원완료" }] }])); });
+    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.locator("#btnRanks").click();
+    const ed = x.locator("#bulkPanel .rank-editor").first().locator("input");
+    await x.clock.pauseAt(new Date(TEST_NOW.getTime() + 864e5));   // 시계를 멈춰 0.3초 모아 쓰기가 끝나지 않은 순간을 만든다
+    await ed.fill("7"); await ed.press("Enter"); await x.reload();   // 기다리지 않고 바로 새로고침
+    await x.clock.resume(); await x.locator("#rows .rowhead").first().waitFor();
+    check("고치자마자 새로고침해도 이 브라우저에 저장됨", await x.evaluate(() => { const a = window.__dev.students()[0].apps[0]; return [a.status, a.rank]; }), ["충원대기", "7"]);
+    await c.close();
+  }
   console.log("\n[화면 정리]");
   {
     const c = await browser.newContext({ viewport: { width: 1200, height: 900 } });
