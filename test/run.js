@@ -1385,6 +1385,8 @@ function buildTestPage() {
     await x.click(".alerts-toggle");   // 휴대폰 화면의 '확인 필요' 바로가기(데스크톱에서는 숨김)
     await x.evaluate(() => [...document.querySelectorAll("#classFocus button")].find((b) => /확인 필요/.test(b.textContent)).click());
     check("'확인 필요' 단추는 접힌 경고를 펼친다", (await state())[1], false);
+    const td = await x.evaluate(() => { const h = document.getElementById("today"); return [[...h.querySelectorAll(".tcol h3")].map((e) => e.textContent), (h.querySelector(".th .tnone-inline") || {}).textContent || "", !!h.querySelector(".th .tmore")]; });
+    check("오늘 할 일: 일정 없는 날은 칸 대신 제목 줄에 한마디, 바로가기는 제목 줄에", td, [["내일"], "· 오늘 일정 없음", true]);
     const pick = await x.evaluate(() => { const s = document.getElementById("clsPick"); return [!!s && !!s.closest(".workspace-head"), s && s.value, document.querySelectorAll("#classbar .chip").length]; });
     await x.selectOption("#clsPick", "3"); await x.waitForTimeout(100);
     check("반 고르기: 제목 줄의 고르기 상자 하나로 반을 바꿈", [pick, await x.textContent("#workspaceTitle")], [[true, "2", 0], "3학년 3반 진학 현황"]);
