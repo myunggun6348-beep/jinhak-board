@@ -12,6 +12,8 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const FIX = (f) => path.join(__dirname, "fixtures", f);
+// 테스트 속 '오늘'. 바꾸려면 TEST_NOW=2026-11-01T09:00:00+09:00 처럼 환경 변수로.
+const TEST_NOW = new Date(process.env.TEST_NOW || "2026-11-01T09:00:00+09:00");
 
 let pass = 0, fail = 0;
 function check(label, got, want) {
@@ -43,16 +45,32 @@ function buildTestPage() {
 
 (async () => {
   const page404 = buildTestPage();
+  /* 테스트 페이지는 file:// 대신 이 컴퓨터 안의 http 서버로 연다. 크롬은 file:// 페이지에서 새로고침할 때
+     localStorage 에 쓴 값을 가끔 잃어서(8번 중 4번 꼴), '다시 열어도 기억' 테스트가 들쭉날쭉했다.
+     선생님들이 쓰는 https 주소에서는 생기지 않는 일이다. localhost 라서 __dev 통로가 열리고, 공용 장부는 ?fb=1 일 때만 켜진다. */
+  const srv = require("http").createServer((q, r) => {
+    const f = q.url.split("?")[0] === "/" ? page404 : path.join(ROOT, decodeURIComponent(q.url.split("?")[0]));
+    try { r.end(fs.readFileSync(f)); } catch (e) { r.statusCode = 404; r.end(); }
+  }).listen(0);
+  await new Promise((ok) => srv.listening ? ok() : srv.once("listening", ok));
+  const port = srv.address().port, PAGE = "http://localhost:" + port + "/";
   // Playwright 전용 브라우저를 못 받는 PC(학교망)도 있어, 설치된 크롬·엣지로도 띄운다.
   const tries = process.env.CHROME_PATH ? [{ executablePath: process.env.CHROME_PATH }] : [{}, { channel: "chrome" }, { channel: "msedge" }];
   let browser = null;
   for (const opt of tries) {
     try { browser = await chromium.launch(opt); break; } catch (e) { if (opt === tries[tries.length - 1]) throw e; }
   }
+  /* 모든 브라우저 페이지의 '오늘'을 TEST_NOW 로 고정한다. 실제 날짜를 쓰면
+     입시 일정(발표일·충원 마감)이 지나는 순간 '결과 미입력' 같은 경고가 붙어
+     테스트가 저절로 깨진다. 시계는 여기서부터 흐르므로 타이머는 그대로 돈다.
+     특정 시점이 필요한 테스트는 page.clock.install 로 따로 덮어쓴다. */
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (opt) => { const c = await newContext(opt); await c.clock.install({ time: TEST_NOW }); return c; };
+  browser.newPage = async (opt) => { const c = await browser.newContext(opt); const pg = await c.newPage(); pg.on("close", () => c.close().catch(() => {})); return pg; };
   const p = await browser.newPage({ viewport: { width: 1200, height: 1200 } });
   const errors = [];
   p.on("pageerror", (e) => errors.push(String(e)));
-  await p.goto("file://" + page404);
+  await p.goto(PAGE);
   await p.waitForTimeout(600);
 
   if(!process.argv.includes("--account-ui")&&!process.argv.includes("--instant-ui")){
@@ -159,7 +177,7 @@ function buildTestPage() {
     return [
       n(w("부산대학교")),
       n(w("부산대학교", {addAnn:"2099-01-01T10:00", addMethod:"전화"})),
-      n(w("부산대학교", {addAnn:"2026-11-01"})),
+      n(w("부산대학교", {addAnn:"2026-10-20"})),
       n(w("고려대학교(세종)")), n(w("고려대학교")),
       n(w("연세대학교")), n(w("부산대학교", {kind:"정시"})),
       officialAdd(w("국립부경대학교")).reg
@@ -248,7 +266,7 @@ function buildTestPage() {
       sessionStorage.setItem("seeded","1"); localStorage.setItem("jh.mode","local"); localStorage.setItem("jh.cls","2");
       localStorage.setItem("jh.local.students",JSON.stringify([{id:"exam-ui",cls:2,no:"30201",name:"검증 학생",apps:[{id:"no-exam",kind:"수시",univ:"동아대학교",major:"경영학과",jh:"학교생활우수자전형",type:"학종",status:"지원완료",itv:"2026-11-28",ann1:"2026-11-20"}]}]));
     });
-    await x.goto("file://"+page404); await x.click(".row .rowhead");
+    await x.goto(PAGE); await x.click(".row .rowhead");
     check("모바일 지원 대학: 면접 없는 동아대에 고사 없음 표시", await x.locator(".apptable .arow td:nth-child(5)").innerText().then(t=>[t.includes("고사 없음"),t.includes("11/28"),t.includes("1단계")]), [true,false,false]);
     await x.click(".apptable .arow td:nth-child(2)");
     check("간단한 지원 입력: 기본 세 칸만 보이고 세부 정보는 요약으로 접힘", await x.evaluate(()=>{
@@ -287,7 +305,7 @@ function buildTestPage() {
       const app=(id,univ,major,jh="",type="학종",kind="수시")=>({id,univ,major,kind,jh,type,status:"지원완료",c6:kind==="수시"});
       localStorage.setItem("jh.local.students",JSON.stringify([{id:"suggestions",cls:2,name:"자동완성 검증",apps:[app("entry","","","","교과"),app("donga","동아대학교(부산)","반도체학과","학교생활우수자"),app("pnu","부산대학교","물리학과","학생부교과(학교장추천)","교과"),app("wise","동국대학교(WISE)","한의예과","WISE인재"),app("seoul","동국대학교(서울)","국어국문학과","서울인재"),app("regular","동아대학교","반도체학과","수능위주","정시","정시")]}]));
     });
-    await x.goto("file://"+page404); await x.locator("#rows .rowhead").click(); await x.locator(".apptable .arow td:nth-child(2)").first().click();
+    await x.goto(PAGE); await x.locator("#rows .rowhead").click(); await x.locator(".apptable .arow td:nth-child(2)").first().click();
     const univ=x.getByLabel("대학",{exact:true}), major=x.getByLabel("학과·모집단위",{exact:true});
     const data=()=>x.evaluate(()=>window.__dev.students()[0].apps.find(a=>a.id==="entry"));
     await univ.fill("동아");
@@ -334,6 +352,7 @@ function buildTestPage() {
     check("등록되지 않은 학과는 자유 입력 안내", [await x.locator('.suggest-list:visible [role=option]').count(),/직접 입력/.test(await x.locator('.suggest-list:visible').innerText())], [0,true]);
     await major.press("Tab");
     await univ.fill("새로운테스트대학교"); await univ.press("Tab"); await major.press("Tab");
+    await x.waitForFunction(() => /새로운테스트대학교/.test(localStorage.getItem("jh.local.students") || ""), null, { timeout: 10000 }).catch(() => {});
     await x.reload(); await x.locator("#rows .rowhead").first().click(); await x.locator(".apptable .arow td:nth-child(2)").first().click();
     check("목록에 없는 대학·학과도 직접 저장하고 다시 열기", [await univ.inputValue(),await major.inputValue()], ["새로운테스트대학교","새로운융합학과"]);
     await univ.fill("동아"); await univ.dispatchEvent("compositionstart"); await univ.dispatchEvent("keydown",{key:"Enter",isComposing:true,keyCode:229}); await univ.dispatchEvent("compositionend");
@@ -344,7 +363,7 @@ function buildTestPage() {
   }
   if(process.argv.includes("--input-ui")){
     check("입력 화면 자바스크립트 오류 없음",errors,[]); await browser.close();
-    console.log((fail?"✗ "+fail+"개 실패 / ":"✓ 모두 통과 — ")+pass+"개 통과"); process.exitCode=fail?1:0; return;
+    console.log((fail?"✗ "+fail+"개 실패 / ":"✓ 모두 통과 — ")+pass+"개 통과"); process.exitCode=fail?1:0; srv.close(); return;
   }
 
   /* ── 4. 파일에서 명단 읽기 ─────────────────── */
@@ -739,7 +758,7 @@ function buildTestPage() {
     const A = (id, u, d) => ({ id, kind: "수시", univ: u, major: "국어국문학과", type: "논술", itv: d, status: "지원완료", c6: true });
     await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mode", "local"); },
       [{ id: "s1", cls: 2, no: "30201", name: "가나", apps: [A("a", "부산대학교", "2026-11-28"), A("b", "건국대학교", "2026-11-21"), A("c", "숭실대학교", "2026-11-21"), A("d", "경북대학교", "2026-11-28"), A("e", "아주대학교", "2026-12-06")] }]);
-    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.goto(PAGE); await x.waitForTimeout(500);
     await x.click(".row >> nth=0 >> .rowhead"); await x.waitForTimeout(200);
     const ws = await x.$$eval(".apptable tbody tr.arow", (rs) => rs.map((r) => (r.querySelector(".w") || {}).textContent || ""));
     const itvT = await p.evaluate(() => { const d = window.__dev, c = d.checkStudent;
@@ -768,7 +787,7 @@ function buildTestPage() {
     await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mode", "local"); },
       [{ id: "s1", cls: 2, no: "30201", name: "가나", apps: [A("부산대학교", "최초합")] }, { id: "s2", cls: 2, no: "30202", name: "다라", apps: [A("경북대학교", "지원완료")] },
        { id: "s3", cls: 2, no: "30203", name: "마바", apps: [A("동아대학교", "등록완료"), A("부경대학교", "등록완료")] }]);
-    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.goto(PAGE); await x.waitForTimeout(500);
     const names = () => x.$$eval("#rows .row .nm", (e) => e.map((n) => n.textContent));
     const all = await names();
     await x.click("#rfilter .rf >> text=경고"); await x.waitForTimeout(100); const warn = await names();
@@ -793,7 +812,7 @@ function buildTestPage() {
       [{ id: "s1", cls: 2, no: "30201", name: "가나", apps: [A("a1", "경북대학교", "2026-12-05")] }, { id: "s2", cls: 3, no: "30301", name: "다라", apps: [A("a2", "경북대학교", "2026-12-05")] },
        { id: "s3", cls: 4, no: "30401", name: "마바", apps: [A("a3", "경북대학교", "2026-12-05", { itvTime: "14:00", itvSrc: "학생" })] },
        { id: "s4", cls: 4, no: "30402", name: "사아", apps: [A("a4", "동아대학교", "2026-12-06")] }]);
-    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.goto(PAGE); await x.waitForTimeout(500);
     await x.click("#tabAll"); await x.waitForTimeout(300);
     const rows0 = await x.$$eval("#examTable tbody tr", (r) => r.map((e) => e.innerText.replace(/\s+/g, " ")));
     await x.click("#examTable tbody tr >> nth=0 >> button >> text=넣기"); await x.waitForTimeout(150);
@@ -813,7 +832,7 @@ function buildTestPage() {
     const A = (id, u, st, ann) => ({ id, kind: "수시", univ: u, major: "경영학과", type: "학종", status: st, ann, c6: true });
     await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mode", "local"); },
       [{ id: "s1", cls: 2, no: "30201", name: "가나", apps: [A("a1", "부산대학교", "지원완료", "2026-11-20")] }, { id: "s2", cls: 2, no: "30202", name: "다라", apps: [A("a2", "경북대학교", "지원완료", "2026-12-12")] }]);
-    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.goto(PAGE); await x.waitForTimeout(500);
     const shown = (sel) => x.$eval(sel, (e) => !!e.offsetParent);
     const tabs = await x.$$eval("#clsTabs button", (b) => b.map((e) => e.textContent + (e.classList.contains("zero") ? "-" : "")));
     const s0 = [await shown("#rows"), await shown("#stats")];
@@ -843,7 +862,7 @@ function buildTestPage() {
     const G = { kor: "3", math: "3", eng: "3", inq1: "3", inq2: "3", his: "3", src: "가채점" };
     await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mode", "local"); },
       [{ id: "s1", cls: 2, no: "30201", name: "가나", csat: G, apps: [A("a1", "최초합")] }, { id: "s2", cls: 2, no: "30202", name: "다라", csat: G, apps: [A("a2", "불합격")] }]);
-    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.goto(PAGE); await x.waitForTimeout(500);
     const nudge = await x.$eval("#csatNudge", (e) => !e.hidden && e.innerText);
     await x.click(".tmenu > summary"); await x.click("#btnJungsi"); await x.waitForTimeout(200);
     const cells = await x.$$eval("#jungsiPanel tbody tr", (r) => r.map((tr) => [...tr.querySelectorAll("td.gun")].map((td) => td.innerText.replace(/\s+/g, " ").trim())));
@@ -858,7 +877,7 @@ function buildTestPage() {
     const c = await browser.newContext({ viewport: { width: 1200, height: 900 } }); const x = await c.newPage(); x.on("pageerror", (e) => errors.push(String(e))); x.on("dialog", (d) => d.accept());
     await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mode", "local"); },
       [{ id: "s1", cls: 2, no: "30201", name: "가나", apps: [{ id: "a1", kind: "수시", univ: "부산대학교", major: "경영학과", type: "학종", status: "등록완료", c6: true }] }]);
-    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.goto(PAGE); await x.waitForTimeout(500);
     await x.click(".tmenu > summary"); await x.click("#btnRollover"); await x.waitForTimeout(200);
     const dl = []; x.on("download", (d) => dl.push(d.suggestedFilename()));
     await x.click("#rolloverPanel button >> text=백업 받기"); await x.click("#rolloverPanel button >> text=실적 받기"); await x.waitForTimeout(400);
@@ -907,11 +926,7 @@ function buildTestPage() {
   }
   /* ── 학교별 공용 장부(Vercel 판) ── 가짜 Firebase 로 학교 만들기·가입 승인·담임은 자기 반만·관리자는 전부·학교끼리 막힘 */
   console.log("\n[학교별 공용 장부]");
-  const srv = require("http").createServer((q, r) => {
-    const f = q.url.split("?")[0] === "/" ? page404 : path.join(ROOT, decodeURIComponent(q.url.split("?")[0]));
-    try { r.end(fs.readFileSync(f)); } catch (e) { r.statusCode = 404; r.end(); }
-  }).listen(0);
-  const port = srv.address().port, KV = {};
+  const KV = {};
   const kv = (op, p, d) => { if (op === "get") return KV[p] || null; if (op === "set") { if (d === null) delete KV[p]; else KV[p] = d; return null; }
     return Object.keys(KV).filter((k) => k.startsWith(p + "/") && !k.slice(p.length + 1).includes("/")).map((k) => ({ path: k, data: KV[k] })); };
   let lastCode = "";
@@ -933,6 +948,8 @@ function buildTestPage() {
     return x;
   };
   const rowNames = (x) => x.evaluate(() => [...document.querySelectorAll(".row .nm")].map((e) => e.textContent));
+  // 시작 화면 제목이 뜰 때까지(최대 10초) 기다린다. 고정 대기는 느린 PC에서 깨진다.
+  const waitGate = (x) => x.waitForFunction(() => { const b = document.getElementById("banner"), h = b && b.querySelector("h2"); return b && !b.hidden && h && h.textContent; }, null, { timeout: 10000 }).catch(() => {});
   const gateTitle = (x) => x.evaluate(() => { const b = document.getElementById("banner"), h = b.querySelector("h2"); return b.hidden || !h ? "" : h.textContent; });
   const join = async (x, code, name, cls, pw) => {
     await x.evaluate(()=>window.__dev.openGate("","teacher"));
@@ -1186,9 +1203,9 @@ function buildTestPage() {
   await adm.click("#tabAdmin"); await adm.waitForTimeout(500);
   await adm.evaluate(() => { const u = [...document.querySelectorAll("#schoolPanel .uitem")].find((x) => /박담임/.test(x.textContent) && x.querySelector("select[name=cls]") && x.querySelector("select[name=cls]").value === "2" && /빼기/.test(x.textContent)); [...u.querySelectorAll("button")].find((b) => b.textContent === "빼기").click(); }); await t2.waitForTimeout(2500);
   check("관리자가 빼면 담임 화면이 막힘", [await gateTitle(t2), (await rowNames(t2)).includes("김예시")], ["우리 반 진학현황판", false]);
-  await adm.click("#whoChip button >> text=로그아웃"); await adm.waitForTimeout(1500);
+  await adm.click("#whoChip button >> text=로그아웃"); await waitGate(adm);
   check("나가기: 관리자도 코드 잊고 로그아웃해 시작 화면으로", [await gateTitle(adm), await adm.evaluate(() => localStorage.getItem("jh.code"))], ["우리 반 진학현황판", null]);
-  await adm.reload(); await adm.waitForTimeout(1000);
+  await adm.reload(); await waitGate(adm);
   check("나가기: 다시 열어도 시작 화면", await gateTitle(adm), "우리 반 진학현황판");
   const solo = await who({});
   await solo.evaluate(()=>localStorage.setItem("jh.mode","local")); await solo.reload(); await solo.waitForTimeout(500);
@@ -1201,7 +1218,6 @@ function buildTestPage() {
   await solo.click("#brandHome"); await solo.waitForTimeout(800);
   check("혼자 쓰기: 제목은 우리 반 맨 위(시작 화면으로 안 감)", [await gateTitle(solo), /혼자 쓰기/.test(await solo.innerText("#whoChip")), await solo.evaluate(() => !!document.getElementById("btnHome"))], ["", true, false]);
   for (const x of [adm, t2, other, wrong, solo]) await x.context().close();
-  srv.close();
   if(process.argv.includes("--account-ui")){
     check("JavaScript 오류 없음",errors,[]); await browser.close(); console.log(pass+" passed, "+fail+" failed"); process.exit(fail?1:0);
   }
@@ -1216,7 +1232,7 @@ function buildTestPage() {
     await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
       localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mycls", "2"); localStorage.setItem("jh.mode", "local"); },
       [A("30201", "가나", "국수영탐 중 2개합 5"), A("30202", "다라", "국수영탐 중 2개합 5"), A("30203", "마바", "")]);
-    await x.goto("file://" + page404); await x.waitForTimeout(600);
+    await x.goto(PAGE); await x.waitForTimeout(600);
     const nudge = await x.$eval("#csatNudge", (e) => !e.hidden && e.textContent);
     check("수능 뒤 맨 위 알림: 최저 있는 고사 2건, 등급 없는 학생 2명", /면접·논술·실기 2건.*학생 2명: 가나, 다라/.test(nudge || ""), true);
     await x.click("#csatNudge button"); await x.waitForTimeout(200);
@@ -1250,7 +1266,7 @@ function buildTestPage() {
     await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
       localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mycls", "2"); localStorage.setItem("jh.mode", "local"); },
       [A("30201", "가나"), A("30202", "다라")]);
-    await x.goto("file://" + page404); await x.waitForTimeout(600);
+    await x.goto(PAGE); await x.waitForTimeout(600);
     const nudge = await x.$eval("#csatNudge", (e) => !e.hidden && e.textContent);
     check("성적 통지 날 맨 위 알림: 아직 가채점인 학생", /성적표가 나왔습니다.*2명: 가나, 다라/.test(nudge || ""), true);
     await x.click("#csatNudge button"); await x.waitForTimeout(200);
@@ -1293,7 +1309,7 @@ function buildTestPage() {
       await x.clock.install({ time: new Date(when) });
       await x.addInitScript((s) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
         localStorage.setItem("jh.local.students", JSON.stringify(s)); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mycls", "2"); localStorage.setItem("jh.mode", "local"); }, seed);
-      await x.goto("file://" + page404); await x.waitForTimeout(500);
+      await x.goto(PAGE); await x.waitForTimeout(500);
       const r = await x.evaluate(() => { const d = window.__dev, S = d.students();
         return { codes: S.map((s) => d.checkStudent(s).map((w) => w.code)), pend: d.pending(S).map((e) => e.s.no + ":" + e.kind), reg: S.map((s) => d.regInfo(s).state) }; });
       return { c, x, r };
@@ -1351,17 +1367,66 @@ function buildTestPage() {
     check("12/30: 충원 통보 마감 지난 충원 대기·등록 마감 지난 미정은 확인 요청", [t.r.pend.includes("30201:due"), t.r.codes[2], t.r.reg[1]], [true, ["등록 확인"], "move"]);   // 12/30은 충원 등록 마감 당일이라 아직 옮길지 정할 수 있다
     await t.c.close();
   }
+  console.log("\n[상단 정리: 경고 접기·반 고르기·안내 닫기]");
+  {
+    const c = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const x = await c.newPage(); x.on("pageerror", (e) => errors.push(String(e)));
+    await x.clock.install({ time: new Date("2026-12-19T09:00:00+09:00") });   // 예시 학생에게 빨강(충원 마감)과 주황(결과 미입력·최저 미충족) 경고가 함께 있는 날
+    await x.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("jh.cls", "2"); } });
+    await x.goto(PAGE); await x.waitForTimeout(500);
+    const state = () => x.evaluate(() => {
+      const al = document.getElementById("alerts"), more = al.querySelector(".alerts-more");
+      return [[...al.children].filter((e) => e.matches(".alert.kgrp.crit")).length > 0, !!more && more.hidden,
+        !!more && [...more.querySelectorAll(".alert.kgrp")].every((g) => !g.classList.contains("crit")),
+        (al.querySelector(".alerts-toggle b") || {}).textContent || ""];
+    });
+    const s0 = await state();
+    check("경고 접기: 빨강은 늘 보이고 나머지는 '확인할 경고 N건' 한 줄로 접힘", [s0[0], s0[1], s0[2], /^확인할 경고 \d+건$/.test(s0[3])], [true, true, true, true]);
+    await x.click(".alerts-toggle");
+    const s1 = await state();
+    await x.reload(); await x.waitForTimeout(500);
+    check("경고 펼치기: 누르면 펼치고, 다시 열어도 기억", [s1[1], (await state())[1]], [false, false]);
+    await x.click(".alerts-toggle");   // 휴대폰 화면의 '확인 필요' 바로가기(데스크톱에서는 숨김)
+    await x.evaluate(() => [...document.querySelectorAll("#classFocus button")].find((b) => /확인 필요/.test(b.textContent)).click());
+    check("'확인 필요' 단추는 접힌 경고를 펼친다", (await state())[1], false);
+    const td = await x.evaluate(() => { const h = document.getElementById("today"); return [[...h.querySelectorAll(".tcol h3")].map((e) => e.textContent), (h.querySelector(".th .tnone-inline") || {}).textContent || "", !!h.querySelector(".th .tmore")]; });
+    check("오늘 할 일: 일정 없는 날은 칸 대신 제목 줄에 한마디, 바로가기는 제목 줄에", td, [["내일"], "· 오늘 일정 없음", true]);
+    const pick = await x.evaluate(() => { const s = document.getElementById("clsPick"); return [!!s && !!s.closest(".workspace-head"), s && s.value, document.querySelectorAll("#classbar .chip").length]; });
+    await x.selectOption("#clsPick", "3"); await x.waitForTimeout(100);
+    check("반 고르기: 제목 줄의 고르기 상자 하나로 반을 바꿈", [pick, await x.textContent("#workspaceTitle")], [[true, "2", 0], "3학년 3반 진학 현황"]);
+    await x.click("#banner .note-close");
+    const closed = await x.$eval("#banner", (e) => e.hidden);
+    await x.reload(); await x.waitForTimeout(500);
+    check("예시 안내: 한 줄, 닫으면 이 창에서는 다시 안 뜸", [closed, await x.$eval("#banner", (e) => e.hidden)], [true, true]);
+    await c.close();
+  }
+  {
+    // 이 브라우저 저장은 0.3초 모아 쓰므로, 고치자마자 새로고침해도 사라지면 안 된다(창을 떠날 때 마저 저장)
+    const c = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    const x = await c.newPage(); x.on("pageerror", (e) => errors.push(String(e)));
+    await x.addInitScript(() => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("jh.mode", "local"); localStorage.setItem("jh.cls", "2");
+      localStorage.setItem("jh.local.students", JSON.stringify([{ id: "flush", cls: 2, no: "30201", name: "저장확인", apps: [{ id: "f1", kind: "수시", univ: "부산대학교", status: "지원완료" }] }])); });
+    await x.goto(PAGE); await x.waitForTimeout(500);
+    await x.locator("#btnRanks").click();
+    const ed = x.locator("#bulkPanel .rank-editor").first().locator("input");
+    await x.clock.pauseAt(new Date(TEST_NOW.getTime() + 864e5));   // 시계를 멈춰 0.3초 모아 쓰기가 끝나지 않은 순간을 만든다
+    await ed.fill("7"); await ed.press("Enter"); await x.reload();   // 기다리지 않고 바로 새로고침
+    await x.clock.resume(); await x.locator("#rows .rowhead").first().waitFor();
+    check("고치자마자 새로고침해도 이 브라우저에 저장됨", await x.evaluate(() => { const a = window.__dev.students()[0].apps[0]; return [a.status, a.rank]; }), ["충원대기", "7"]);
+    await c.close();
+  }
   console.log("\n[화면 정리]");
   {
     const c = await browser.newContext({ viewport: { width: 1200, height: 900 } });
     const x = await c.newPage(); x.on("pageerror", (e) => errors.push(String(e)));
     await x.addInitScript(() => localStorage.setItem("jh.cls", "2"));
-    await x.goto("file://" + page404); await x.waitForTimeout(500);
+    await x.goto(PAGE); await x.waitForTimeout(500);
     const shown = (id) => x.$eval("#" + id, (e) => getComputedStyle(e).display !== "none");
     const g0 = await shown("glance");
     await x.click(".tmenu > summary"); await x.click("#btnView"); await x.uncheck("#viewPanel input[name=view-glance]"); await x.waitForTimeout(100);
     const g1 = await shown("glance");
-    await x.reload(); await x.waitForTimeout(500);
+    await x.reload(); await x.waitForFunction(() => { const g = document.getElementById("glance"); return g && getComputedStyle(g).display === "none"; }, null, { timeout: 5000 }).catch(() => {});
     check("보기 설정: 칸 숨기기, 다시 열어도 기억", [g0, g1, await shown("glance")], [true, false, false]);
     const menu = await x.evaluate(() => { const d = document.querySelector(".tmenu"); return [!d.open, ["btnClassFile", "btnCsv", "btnPrint"].every((id) => d.contains(document.getElementById(id)))]; });
     await x.click(".tmenu > summary"); const opened = await x.$eval(".tmenu", (d) => d.open);
@@ -1377,7 +1442,7 @@ function buildTestPage() {
         id:"3020"+(i+1), no:"3020"+(i+1), cls:2, name, apps:[{id:"mobile"+i,kind:"수시",univ:"예시대학교",status:"충원대기",addAnn}]
       }))));
     });
-    await y.goto("file://" + page404); await y.waitForTimeout(500);
+    await y.goto(PAGE); await y.waitForTimeout(500);
     const mobileStart = await y.evaluate(() => {
       const nav=document.getElementById("classNav"), r=nav.getBoundingClientRect();
       return [[...nav.querySelectorAll("#clsTabs button")].filter(b=>b.offsetWidth>0).map(b=>b.dataset.t), r.bottom<innerHeight, document.documentElement.scrollWidth===document.documentElement.clientWidth, document.getElementById("classSnapshot").open];
@@ -1403,7 +1468,7 @@ function buildTestPage() {
       { id: "s1", cls: 2, no: "30201", name: "가나", apps: [A("a1", "부산대학교", "면접완료", "2026-11-24"), A("a2", "경북대학교", "1단계합", "2026-12-10", "2026-11-25")] },
       { id: "s2", cls: 2, no: "30202", name: "다라", apps: [A("b1", "부산대학교(부산)", "지원완료", "2026-11-24"), A("b2", "동아대학교", "최초합")] },
       { id: "s3", cls: 2, no: "30203", name: "마바", apps: [A("c1", "부경대학교", "지원완료", "2026-11-30")] }]);
-    await x.goto("file://" + page404); await x.waitForTimeout(600);
+    await x.goto(PAGE); await x.waitForTimeout(600);
     const td = await x.evaluate(() => { const h = document.getElementById("today"); const cols = [...h.querySelectorAll(".tcol")].map((c) => c.innerText); return [!h.hidden, cols[0], cols[1]]; });
     check("오늘 할 일: 오늘 발표 2건, 내일 고사", [td[0], /발표[\s\S]*가나[\s\S]*발표[\s\S]*다라/.test(td[1]), /고사[\s\S]*가나[\s\S]*경북대/.test(td[2])], [true, true, true]);
     const btns = await x.$$eval("#today .tcol:first-child .qres", (q) => q.map((e) => e.innerText.replace(/\s+/g, " ")));
@@ -1473,7 +1538,7 @@ function buildTestPage() {
         {id:"other",cls:2,no:"30202",name:"다음학생",apps:[{id:"rank-d",kind:"수시",univ:"부산대학교",major:"경제학과",status:"지원완료"}]}
       ]));
     });
-    await x.goto("file://"+page404);
+    await x.goto(PAGE);
     await x.locator("#btnRanks").click();
     const editors=x.locator("#bulkPanel .rank-editor");
     check("예비번호 입력: 모든 대학을 학생순으로 표시하고 입력 가능한 지원만 노출",
@@ -1524,7 +1589,7 @@ function buildTestPage() {
     await c.close();
   }
   check("자바스크립트 오류 없음", errors, []);
-  await browser.close();
+  await browser.close(); srv.close();
   fs.unlinkSync(page404);
 
   console.log("\n" + (fail ? "✗ " + fail + "개 실패 / " : "✓ 모두 통과 — ") + pass + "개 통과");

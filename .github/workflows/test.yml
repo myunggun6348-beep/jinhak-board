@@ -1,0 +1,33 @@
+# 코드를 올릴 때마다 회귀 테스트(npm test)를 자동으로 돌린다.
+# 실패하면 GitHub의 커밋·PR 옆에 빨간 X가 뜬다. 배포 전에 확인할 것.
+name: 회귀 테스트
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 테스트용 라이브러리 설치
+        run: npm ci
+
+      - name: 테스트 브라우저 설치
+        run: npx playwright install --with-deps chromium
+
+      - name: 회귀 테스트
+        run: npm test

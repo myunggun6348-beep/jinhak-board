@@ -301,6 +301,7 @@ body.landing .gate{margin-top:10px}
 /* ── class picker ──────────────────────────── */
 .classbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:16px}
 .classbar .lab{font-size:12px; color:var(--ink-3); letter-spacing:.04em; margin-right:2px}
+.classbar .clspick{font:inherit; font-size:13px; padding:5px 28px 5px 10px; border:1px solid var(--line-2); border-radius:8px; background:var(--surface); color:var(--ink); min-height:32px}
 .chip{
   border:1px solid var(--line-2); background:var(--surface); color:var(--ink-2);
   padding:6px 14px; border-radius:999px; font-size:13px; font-weight:500;
@@ -331,6 +332,14 @@ body.landing .gate{margin-top:10px}
 .alert .wc{flex:none; font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:5px; background:var(--surface); color:var(--warn); border:1px solid currentColor}
 .alert .wc.crit{color:var(--bad)}
 .alerts .amore{align-self:flex-start}
+.alerts-more{display:flex; flex-direction:column; gap:7px}
+.alerts-more[hidden]{display:none}
+.alerts-toggle{display:flex; width:100%; align-items:center; gap:12px; text-align:left; font:inherit; font-size:13px; cursor:pointer;
+  border:1px solid var(--line); border-left:3px solid var(--warn); background:var(--warn-soft); border-radius:var(--radius); padding:10px 14px; color:var(--ink-2)}
+.alerts-toggle:hover{border-color:var(--warn)}
+.alerts-toggle b{color:var(--warn); flex:none}
+.alerts-toggle .alerts-kinds{flex:1; min-width:0}
+.alerts-toggle .alerts-chev{flex:none; color:var(--ink-3); font-size:12px}
 .alert.kgrp{display:grid; grid-template-columns:150px minmax(0,1fr); gap:4px 14px; padding:10px 14px; align-items:start}
 .alert.kgrp .khead{display:flex; flex-direction:column; align-items:flex-start; gap:4px}
 .alert.kgrp .kn{font-size:12px; color:var(--ink-3)}
@@ -406,6 +415,11 @@ body.landing .gate{margin-top:10px}
 .today .th{display:flex; align-items:baseline; gap:8px; margin-bottom:8px}
 .today .th h2{font-size:15px; margin:0} .today .th span{font-size:12.5px; color:var(--ink-3)}
 .today .tcols{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 24px}
+.today .tcols.one{grid-template-columns:minmax(0,1fr)}
+.today .th{flex-wrap:wrap}
+.today .th .tnone-inline{color:var(--ink-3)}
+.today .th:last-child{margin-bottom:0}
+.today .th .tmore{margin:0 0 0 auto; align-self:center}
 .today .tcol h3{font-size:12px; color:var(--ink-3); margin:0 0 2px; font-weight:700}
 .today .tcol .sitem:first-of-type{border-top:0}
 .today .tmore{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
@@ -594,6 +608,9 @@ td.num{text-align:right; font-variant-numeric:tabular-nums}
 .banner{border:1px dashed var(--line-2); background:var(--surface-2); border-radius:var(--radius);
   padding:13px; margin-bottom:16px; font-size:13px; color:var(--ink-2)}
 .banner b{color:var(--ink)}
+.banner.compact{display:flex; align-items:center; gap:12px; padding:8px 14px}
+.banner.compact .note-text{flex:1; min-width:0}
+.banner.compact .note-close{flex:none}
 .sched{border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); padding:12px 14px; margin-bottom:18px}
 .schedhead{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .schedhead h2{font-size:14px; font-weight:700; margin:0}
@@ -864,6 +881,15 @@ button:disabled{cursor:default}
 .workspace-head h2{font-size:25px; line-height:1.35; letter-spacing:-.06em; margin:0 0 5px}
 .workspace-head p{font-size:13px; color:var(--ink-2); margin:0}
 .workspace-date{font-size:12px; color:var(--ink-3); white-space:nowrap; padding-bottom:3px}
+#classbar:empty{display:none}
+.workspace-side{display:flex; flex-direction:column; align-items:flex-end; gap:8px}
+.workspace-side .clsslot{margin:0; flex-wrap:nowrap}
+.workspace-side .clsslot:empty{display:none}
+.workspace-side .clsslot .lab{flex-basis:auto; margin:0 6px 0 0}
+.workspace-side .clsslot[hidden]{display:none}
+/* 교무실 PC: 부제는 빼고 제목 줄을 낮춘다 */
+.workspace-head p{display:none}
+.workspace-head h2{margin:0}
 .overview{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:18px}
 .overview-card{display:flex; flex-direction:column; text-align:left; border:1px solid var(--line); border-radius:14px; background:var(--surface); padding:14px 18px; gap:5px; transition:border-color .15s,background .15s}
 .overview-card:hover{border-color:var(--accent); background:var(--accent-soft)}
@@ -1096,7 +1122,7 @@ body.landing .wrap{max-width:1120px; padding-top:36px}
     <div class="classbar" id="classbar"></div>
     <div class="workspace-head">
       <div><span class="workspace-kicker">우리 반 한눈에</span><h2 id="workspaceTitle">우리 반 진학 현황</h2><p>지원부터 최종 등록까지, 지금 필요한 일부터 확인하세요.</p></div>
-      <time class="workspace-date" id="workspaceDate"></time>
+      <div class="workspace-side"><span class="classbar clsslot" id="clsSlot"></span><time class="workspace-date" id="workspaceDate"></time></div>
     </div>
     <div class="lockbar" id="lockbar" hidden></div>
     <div class="backupbar due" id="csatNudge" hidden></div>
@@ -2333,6 +2359,7 @@ function renderClassFocus(mine,warnings){
   add("충원 대기",waiting,"건",false,function(){ openClassTab("res","waitlist"); });
   if(hidden.indexOf("alerts")<0) add("확인 필요",warnings,"명",true,function(){
     document.getElementById("classSnapshot").open=true;
+    if(lsGet("jh.alertsFold")!=="open"){ lsSet("jh.alertsFold","open"); render(); }
     document.getElementById("alerts").scrollIntoView({block:"start"});
   });
   host.hidden=!host.childElementCount;
@@ -2344,6 +2371,7 @@ function render(){
   renderBackupBar();
   if(school&&school.cls&&getCls()!==school.cls) setCls(school.cls);
   document.getElementById("classbar").hidden=!!(school&&(!school.admin||school.cls));
+  document.getElementById("clsSlot").hidden=!!school;
   var cls=getCls();
   curCls=cls;
   renderClassbar(cls);
@@ -2413,9 +2441,9 @@ function accountClassForm(buttonLabel){
   return form;
 }
 function renderClassbar(cls){
-  var bar=document.getElementById("classbar");
+  var bar=document.getElementById("classbar"), slot=document.getElementById("clsSlot");
   if(school&&school.admin){
-    bar.replaceChildren();
+    bar.replaceChildren(); slot.replaceChildren();
     if(!school.cls){
       var setup=el("div","account-class-setup");
       setup.appendChild(el("b",null,"처음 한 번, 담당 반을 설정해 주세요"));
@@ -2425,25 +2453,24 @@ function renderClassbar(cls){
     return;
   }
   if(bar.querySelector(".account-class-setup")) bar.replaceChildren();
-  if(bar.childElementCount) {
-    Array.prototype.forEach.call(bar.querySelectorAll(".chip"),function(b){
-      var c=parseInt(b.dataset.c,10);
-      b.setAttribute("aria-pressed", String(c===cls));
-      b.textContent=c+"반"+(c===getMyCls()?" ★":"");
-      b.title=c===getMyCls()?"내 담당 반":"";
-    });
-    return;
-  }
-  bar.appendChild(el("span","lab","담당 반"));
-  CLASSES.forEach(function(c){
-    var b=el("button","chip",c+"반"+(c===getMyCls()?" ★":""));
-    b.dataset.c=c; b.setAttribute("aria-pressed",String(c===cls));
-    b.onclick=function(){
+  // 반 고르기는 한 칸(고르기 상자)으로. 담임은 대부분 자기 반만 보므로 줄 하나를 통째로 쓰지 않는다.
+  // 반 고르기는 제목 줄 오른쪽(clsSlot)에 둔다. classbar 는 계정의 첫 담당 반 설정에만 쓴다.
+  var sel=slot.querySelector("select.clspick");
+  if(!sel){
+    var lab=el("label","lab","담당 반"); sel=document.createElement("select"); sel.className="clspick"; sel.id="clsPick";
+    lab.htmlFor="clsPick"; slot.appendChild(lab); slot.appendChild(sel);
+    sel.onchange=function(){
+      var c=parseInt(sel.value,10); if(!c) return;
       if(!getMyCls()) setMyCls(c);
       setCls(c); openId=null; render();
     };
-    bar.appendChild(b);
+  }
+  sel.replaceChildren();
+  if(!cls){ var o0=document.createElement("option"); o0.value=""; o0.textContent="반 고르기"; sel.appendChild(o0); }
+  CLASSES.forEach(function(c){
+    var o=document.createElement("option"); o.value=String(c); o.textContent=c+"반"+(c===getMyCls()?" ★ 내 담당 반":""); sel.appendChild(o);
   });
+  sel.value=cls?String(cls):"";
 }
 function renderStats(host, arr){
   var n=arr.length, pass=0, wait=0, live=0, flags=0, js=0, minx=0;
@@ -2479,6 +2506,20 @@ function renderAlerts(host, arr, showClass){
   }); });
   order.sort(function(x,y){ return (y.crit-x.crit)||(y.rows.length-x.rows.length); });
   var LIMIT=5;
+  // 위급(빨강)이 아닌 경고는 '확인할 경고 N건' 한 줄로 접는다. 펼친 상태는 이 브라우저에 기억한다.
+  var soft=order.filter(function(k){ return !k.crit; }), more=null;
+  if(soft.length){
+    var folded=lsGet("jh.alertsFold")!=="open", total=0;
+    soft.forEach(function(k){ total+=k.rows.length; });
+    var sum=el("div","alerts-sum");
+    var tg=el("button","alerts-toggle"); tg.type="button"; tg.setAttribute("aria-expanded",String(!folded));
+    tg.appendChild(el("b",null,"확인할 경고 "+total+"건"));
+    tg.appendChild(el("span","alerts-kinds",soft.map(function(k){ return k.code+" "+k.rows.length+"명"; }).join(" · ")));
+    tg.appendChild(el("span","alerts-chev",folded?"펼치기 ▾":"접기 ▴"));
+    tg.onclick=function(){ lsSet("jh.alertsFold",folded?"open":null); render(); };
+    sum.appendChild(tg);
+    more=el("div","alerts-more"); more.hidden=folded;
+  }
   order.forEach(function(k){
     k.rows.sort(function(x,y){ return ((x.w.lv==="crit"?0:1)-(y.w.lv==="crit"?0:1))||((x.s.cls||0)-(y.s.cls||0))||String(x.s.no||"").localeCompare(String(y.s.no||"")); });
     var same=k.rows.length>1&&k.rows[0].rest&&k.rows.every(function(r){ return r.rest===k.rows[0].rest; });
@@ -2496,8 +2537,9 @@ function renderAlerts(host, arr, showClass){
     if(k.rows.length>LIMIT){ var m=el("button","linkbtn",open?"접기":(k.rows.length-LIMIT)+"명 더 보기"); m.onclick=function(){ alertsOpen[k.code]=!open; render(); }; var lm=document.createElement("li"); lm.appendChild(m); ul.appendChild(lm); }
     box.appendChild(ul);
     if(same) box.appendChild(el("div","khint",k.rows[0].rest));
-    host.appendChild(box);
+    (k.crit||!more?host:more).appendChild(box);
   });
+  if(more){ host.appendChild(sum); host.appendChild(more); }
 }
 /* ── 짧게 보여주기 ─────────────────────────────
    목록과 표에서만 쓴다. 저장된 값은 그대로다. */
@@ -4191,8 +4233,12 @@ function renderToday(host, arr, showClass){
   var any=col[0].length||col[1].length||kd[0].length||kd[1].length||pend||prep.length||adds.length;
   host.hidden=!any; if(!any) return;
   var now=new Date(), hd=el("div","th"); hd.appendChild(el("h2",null,"오늘 할 일")); hd.appendChild(el("span",null,mdw(ymdNow()))); host.appendChild(hd);
-  var cols=el("div","tcols");
-  [[0,"오늘"],[1,"내일"]].forEach(function(p){
+  // 일정이 있는 날만 칸을 만든다. 둘 다 없으면 칸 대신 제목 줄에 한마디만(빈 칸이 화면을 차지하지 않게).
+  var days=[[0,"오늘"],[1,"내일"]].filter(function(p){ return kd[p[0]].length||col[p[0]].length; });
+  if(!days.length) hd.appendChild(el("span","tnone-inline","· 오늘·내일 일정 없음"));
+  else if(days[0][0]!==0) hd.appendChild(el("span","tnone-inline","· 오늘 일정 없음"));
+  var cols=el("div","tcols"+(days.length===1?" one":""));
+  days.forEach(function(p){
     var c=el("div","tcol"); c.appendChild(el("h3",null,p[1]));
     kd[p[0]].forEach(function(t){ var r=el("div","sitem"); r.appendChild(el("span","sk late","입시")); r.appendChild(el("span",null,t)); c.appendChild(r); });
     col[p[0]].forEach(function(e){
@@ -4205,10 +4251,9 @@ function renderToday(host, arr, showClass){
       if(a.status==="충원대기"&&(e.kind==="ann"||e.kind==="addAnn")) r.appendChild(waitSummary(a,true));
       c.appendChild(r);
     });
-    if(!kd[p[0]].length&&!col[p[0]].length) c.appendChild(el("div","tnone","일정 없음"));
     cols.appendChild(c);
   });
-  host.appendChild(cols);
+  if(days.length) host.appendChild(cols);
   if(adds.length){
     var ab=el("div","tadd"), ae=kdOf(adds[0].a.kind==="정시"?"j-add":"s-add");
     var ahd=el("div","taddh"); ab.appendChild(ahd);
@@ -4228,7 +4273,7 @@ function renderToday(host, arr, showClass){
   var more=el("div","tmore");
   if(pend){ var pb=el("button","ghost","결과 넣을 것 "+pend+"건 →"); pb.onclick=function(){ if(!showClass) setClsTab("res"); var t=document.getElementById(showClass?"allTodo":"todo"); if(t) t.scrollIntoView({block:"start"}); }; more.appendChild(pb); }
   if(prep.length){ var rb=el("button","ghost","2~3일 안 면접 준비 덜 됨 "+prep.length+"건 →"); rb.onclick=function(){ if(!showClass) setClsTab("prp"); var t=document.getElementById(showClass?"allPrep":"prep"); if(t) t.scrollIntoView({block:"start"}); }; more.appendChild(rb); }
-  if(more.childNodes.length) host.appendChild(more);
+  if(more.childNodes.length) hd.appendChild(more);   // 바로가기 단추는 제목 줄 오른쪽에
 }
 /* ── 수시 합격·등록 ── 합격(최초합·충원합)한 학생은 한 곳만 등록한다. 마감: 최초합은 수시 등록, 충원합은 충원 등록 */
 function kdOf(id){ return KEYDATES.filter(function(x){ return x.id===id; })[0]; }
@@ -6790,9 +6835,19 @@ function startPractice(){
   }
   students=new Map(DEMO.map(function(d){ return [d.id, JSON.parse(JSON.stringify(d))]; }));
   resetBase();
-  b.appendChild(document.createTextNode("이 화면은 "));
-  b.appendChild(el("b",null,"이 브라우저에만 저장되는 화면"));
-  b.appendChild(document.createTextNode("입니다. 파일을 넣거나 학생을 추가하면 예시는 사라지고, 넣은 자료는 이 브라우저에 저장됩니다(다른 컴퓨터·다른 선생님과는 공유되지 않습니다). 받아 둔 백업 파일(.json)이 있으면 화면에 끌어다 놓으면 그대로 돌아옵니다."));
+  // 한 줄로 줄이고 닫을 수 있게. 자세한 설명은 마우스를 올리면 보인다. 닫으면 이 창에서만 숨는다.
+  if(sessionStorage.getItem("jh.noteOff")){ b.hidden=true; }
+  else{
+    b.classList.add("compact");
+    b.title="파일을 넣거나 학생을 추가하면 예시는 사라지고, 넣은 자료는 이 브라우저에 저장됩니다(다른 컴퓨터·다른 선생님과는 공유되지 않습니다). 받아 둔 백업 파일(.json)이 있으면 화면에 끌어다 놓으면 그대로 돌아옵니다.";
+    var nt=el("span","note-text");
+    nt.appendChild(el("b",null,"예시 화면"));
+    nt.appendChild(document.createTextNode(" · 실제 명단을 넣으면 예시는 사라지고 이 브라우저에만 저장됩니다(다른 컴퓨터와 공유 안 됨). 백업 파일(.json)은 화면에 끌어다 놓으면 돌아옵니다."));
+    b.appendChild(nt);
+    var nx=el("button","linkbtn note-close","닫기"); nx.type="button"; nx.setAttribute("aria-label","안내 닫기");
+    nx.onclick=function(){ try{ sessionStorage.setItem("jh.noteOff","1"); }catch(e){} b.hidden=true; };
+    b.appendChild(nx);
+  }
   showLocalChip();
   fillAll(); render();
 }
@@ -7771,6 +7826,8 @@ setInterval(function(){
   render();
 },60000);
 document.addEventListener("visibilitychange",function(){ if(document.hidden) return; if(!pendingRender) render(); });
+// 이 브라우저 저장은 0.3초 모아서 쓴다. 그 사이 창을 닫거나 새로고침하면 방금 고친 것이 사라지므로, 떠날 때 남은 저장을 바로 끝낸다.
+window.addEventListener("pagehide",function(){ if(localTimer) persistLocal(true); });
 if(window.claude&&window.claude.hot&&window.claude.hot.ready){ window.claude.hot.ready(start); }
 else { start(); }
 })();
