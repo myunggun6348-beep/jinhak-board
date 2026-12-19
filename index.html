@@ -1090,6 +1090,27 @@ body.landing .wrap{max-width:1120px; padding-top:36px}
 .account-class-setup p{margin:8px 0 14px}.account-class-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
 .account-class-form select{min-width:150px;min-height:44px;font-size:16px}.account-class-form button{min-height:44px}
 .account-class-form .shint{flex-basis:100%}
+
+/* 읽기 쉽게: 교무실 모니터·밝은 곳 휴대폰에서도 보이도록 가장 작은 글씨를 12px로, 흐린 글씨는 대비 4.5:1 이상으로 */
+:root,:root[data-theme="light"]{--ink-3:#5A6E66}
+.rowhead .no{font-size:13px; width:56px; color:var(--ink-2)}
+.brand .yr,.recb,.tbadge,.flagmark,.caret,.cnote,.f label,.apphead .kind,.apptable .kind,.apptable .itvq,.fmt,.sk,.jfile,.jcand button,.kdlist .src,.ghist .hc,
+#csatPanel th.sub,.whochip .wrole,.dsum .dlast,.otabs button .tn,#examTable .exown,.sync,.whochip button,.alert.grp .stu span,.alert .wc,.stat .k,.pill,
+.nrow .nb,.nrow .nx,.apphead .warnnote,.tmpl .tn,th,.lastby,.lastby .logbtn,.ghist .hn,.gday,#univTable .usched,.uvar,.overview-card .ov-hint{font-size:12px}
+.flagmark{font-size:13px; padding:2px 8px; line-height:18px}
+/* 학생 줄 오른쪽 빈 곳: 결과 요약 */
+.rowhead .rsum{flex:none; margin-left:auto; font-size:12.5px; color:var(--ink-2); white-space:nowrap; font-variant-numeric:tabular-nums}
+@media(max-width:640px){
+  .rowhead .no{width:auto; font-size:12.5px}
+  .rowhead .rsum{display:none}
+  .apptable tr.arow td[data-l]:nth-child(n+3)::before{font-size:12px}
+  /* D-day 막대: 세 줄 간격을 똑같이, '입시 일정 전체'는 맨 아래 오른쪽에 따로 */
+  .keydates{gap:6px; padding:12px 14px}
+  .keydates .kd{flex-basis:100%; font-size:12px; line-height:1.5}
+  .keydates .kdmore{flex-basis:100%; margin:2px 0 0; padding:4px 0 0; min-height:0; text-align:right; font-size:12px}
+  .rfilter .rf{font-size:12px}
+  .topbar .sync,.workspace-date{font-size:11.5px}
+}
 </style>
 
 <div class="topbar">
@@ -2713,6 +2734,14 @@ function rowFilter(mine){
     return [st.name,st.no].concat((st.apps||[]).map(function(a){ return a.univ+" "+a.major; })).some(function(v){ return sameKey(v).toLowerCase().indexOf(q)>=0; });
   });
 }
+/* 학생 줄 오른쪽 빈 곳에 쓰는 결과 요약: "합격 1 · 대기 1 · 불합 2 · 발표 전 3" (0인 항목은 뺀다) */
+function rowSummary(apps){
+  var n={pass:0,wait:0,bad:0,pend:0};
+  (apps||[]).forEach(function(a){ var s=a.status||"지원완료";
+    if(PASS[s]&&s!=="등록포기") n.pass++; else if(s==="충원대기") n.wait++; else if(s==="불합격"||s==="1단계불") n.bad++; else if(s!=="등록포기") n.pend++; });
+  if(!(apps||[]).length) return "";
+  return [["합격",n.pass],["대기",n.wait],["불합",n.bad],["발표 전",n.pend]].filter(function(x){ return x[1]; }).map(function(x){ return x[0]+" "+x[1]; }).join(" · ");
+}
 function renderRows(arr, cls, total){
   var host=document.getElementById("rows");
   host.innerHTML="";
@@ -2739,7 +2768,9 @@ function renderRows(arr, cls, total){
     if(apps.length>shown.length) pills.appendChild(el("span","pill","+"+(apps.length-shown.length)));
     head.appendChild(pills);
     if((st.notes||[]).length){ var ln=notesOf(st)[0]; var cn=el("span","cnote","상담 "+st.notes.length); cn.title="마지막 상담 "+mdw(ln.d)+" · "+(ln.t||""); head.appendChild(cn); }
-    if(warns.length) head.appendChild(el("span","flagmark","경고 "+warns.length));
+    var rs=rowSummary(apps); if(rs) head.appendChild(el("span","rsum",rs));
+    /* 경고 개수는 요약 카드·필터에 이미 나오므로, 줄에는 표시만 두고 내용은 펼쳐서 본다 */
+    if(warns.length){ var fm=el("span","flagmark","⚠"); fm.title="경고 "+warns.length+"건: "+warns.map(function(w){ return w.code; }).filter(function(c,i,a){ return a.indexOf(c)===i; }).join(", "); fm.setAttribute("aria-label","경고 "+warns.length+"건"); head.appendChild(fm); }
     head.appendChild(el("span","caret",openId===st.id?"▲":"▼"));
     head.onclick=function(){ openId=(openId===st.id?null:st.id); editAppId=null; render(); };
     row.appendChild(head);

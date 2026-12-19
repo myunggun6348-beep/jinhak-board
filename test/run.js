@@ -1428,6 +1428,9 @@ function buildTestPage() {
         A("p1", "가대학교", "지원완료", { ann: "2026-12-18" }), A("p2", "나대학교", "지원완료", { ann1: "2026-11-14", ann: "2026-12-12" }),
         A("p3", "다대학교", "1단계합"), A("p4", "라대학교", "충원대기", { rank: "7" }), A("p5", "마대학교", "최초합"), A("p6", "바대학교", "등록완료"), A("p7", "사대학교", "불합격")] }])); });
     await x.goto(PAGE); await x.waitForTimeout(500);
+    check("학생 줄 오른쪽: 결과 요약(0은 생략)", await x.locator("#rows .rowhead .rsum").first().textContent(), "합격 2 · 대기 1 · 불합 1 · 발표 전 3");
+    const fm = await x.locator("#rows .rowhead .flagmark").first().evaluate((e) => [e.textContent, /^경고 \d+건: /.test(e.title)]);
+    check("학생 줄 경고: 개수 대신 ⚠ 표시, 내용은 마우스 올리면", fm, ["⚠", true]);
     await x.locator("#rows .rowhead").first().click(); await x.waitForTimeout(200);
     const row = (i) => x.locator("#rows .apptable .arow").nth(i);
     const labels = await x.$$eval("#rows .apptable .arow", (rs) => rs.map((r) => [...r.querySelectorAll(".sstep .sbtns .qb")].map((b) => b.textContent).join(" ")));
