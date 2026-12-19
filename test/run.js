@@ -1104,8 +1104,7 @@ function buildTestPage() {
   check("학교 장부: 2반 담임이 넣은 고사 시각이 5반 학생에게도(관리자 화면)", [/09:30 · 인문관/.test(ex), /외 1명/.test(ex), /박담임 입력/.test(ex), /김예시|30201|인문관/.test(JSON.stringify(KV))], [true, true, true, false]);
   await adm.click("#allTabs button >> text=한눈에"); await t2.click("#allTabs button >> text=한눈에");
   await t2.click("#tabClass"); await t2.click(".row >> nth=0 >> .rowhead"); await t2.waitForTimeout(200);
-  const ti = await t2.evaluate(() => [...document.querySelectorAll(".detail select")].findIndex((x) => [...x.options].some((o) => o.value === "최초합")));
-  await (await t2.$$(".detail select"))[ti].selectOption("최초합"); await adm.waitForTimeout(2500);
+  await t2.locator(".detail .apptable .sstep .qb", { hasText: /^합격$/ }).first().click(); await adm.waitForTimeout(2500);
   await adm.click("#tabClass"); await adm.waitForTimeout(300);
   check("담임이 고친 결과가 관리자 화면에 실시간", await adm.evaluate(() => document.querySelector(".row .pills").textContent.includes("최초합")), true);
   await adm.click(".row >> nth=0 >> .rowhead"); await adm.waitForTimeout(200);
@@ -1416,6 +1415,44 @@ function buildTestPage() {
     check("고치자마자 새로고침해도 이 브라우저에 저장됨", await x.evaluate(() => { const a = window.__dev.students()[0].apps[0]; return [a.status, a.rank]; }), ["충원대기", "7"]);
     await c.close();
   }
+  console.log("\n[상태 입력: 다음 단계 단추]");
+  {
+    const c = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const x = await c.newPage(); x.on("pageerror", (e) => errors.push(String(e)));
+    await x.clock.install({ time: new Date("2026-12-19T09:00:00+09:00") });
+    let asked = ""; x.on("dialog", (d) => { asked = d.message(); d.dismiss(); });
+    await x.addInitScript(() => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("jh.mode", "local"); localStorage.setItem("jh.cls", "2"); localStorage.setItem("jh.mycls", "2");
+      const A = (id, univ, status, extra) => Object.assign({ id, kind: "수시", univ, major: "학과", jh: "전형", type: "학종", status, c6: true }, extra || {});
+      localStorage.setItem("jh.local.students", JSON.stringify([{ id: "s1", cls: 2, no: "30201", name: "단추", apps: [
+        A("p1", "가대학교", "지원완료", { ann: "2026-12-18" }), A("p2", "나대학교", "지원완료", { ann1: "2026-11-14", ann: "2026-12-12" }),
+        A("p3", "다대학교", "1단계합"), A("p4", "라대학교", "충원대기", { rank: "7" }), A("p5", "마대학교", "최초합"), A("p6", "바대학교", "등록완료"), A("p7", "사대학교", "불합격")] }])); });
+    await x.goto(PAGE); await x.waitForTimeout(500);
+    check("학생 줄 오른쪽: 결과 요약(0은 생략)", await x.locator("#rows .rowhead .rsum").first().textContent(), "합격 2 · 대기 1 · 불합 1 · 발표 전 3");
+    const fm = await x.locator("#rows .rowhead .flagmark").first().evaluate((e) => [e.textContent, /^경고 \d+건: /.test(e.title)]);
+    check("학생 줄 경고: 개수 대신 ⚠ 표시, 내용은 마우스 올리면", fm, ["⚠", true]);
+    await x.locator("#rows .rowhead").first().click(); await x.waitForTimeout(200);
+    const row = (i) => x.locator("#rows .apptable .arow").nth(i);
+    const labels = await x.$$eval("#rows .apptable .arow", (rs) => rs.map((r) => [...r.querySelectorAll(".sstep .sbtns .qb")].map((b) => b.textContent).join(" ")));
+    check("상태 단추: 지금 상태에서 갈 수 있는 다음 단계만", labels,
+      ["합격 예비 불합격", "1단계 합 1단계 불합", "면접 봄 합격 예비 불합격", "충원 합격 불합격", "등록 등록 포기", "", ""]);
+    check("예비번호 칸은 충원대기 줄에만", await x.$$eval("#rows .apptable .arow", (rs) => rs.map((r) => !!r.querySelector(".rank-editor"))), [false, false, false, true, false, false, false]);
+    await row(0).locator(".qb", { hasText: "합격" }).first().click(); await x.waitForTimeout(150);
+    const st = () => x.evaluate(() => window.__dev.students()[0].apps.map((a) => a.status));
+    const s1 = await st();
+    check("상태 단추: 한 번 누르면 저장되고 줄에 되돌리기", [s1[0], await row(0).locator(".sundo").count()], ["최초합", 1]);
+    await row(0).locator(".sundo").click(); await x.waitForTimeout(150);
+    check("되돌리기: 원래 상태로", (await st())[0], "지원완료");
+    await row(4).locator(".qb", { hasText: /^등록$/ }).click(); await x.waitForTimeout(150);
+    check("이미 등록완료가 있으면 이중등록 확인 창, 취소하면 그대로", [/이중등록/.test(asked), (await st())[4]], [true, "최초합"]);
+    await row(6).locator(".sother summary").click();
+    await row(6).locator(".sother select").selectOption("충원합"); await x.waitForTimeout(150);
+    check("다른 상태: 전체 목록으로 직접 바꿀 수 있음", (await st())[6], "충원합");
+    await row(0).locator(".qb", { hasText: "예비" }).click(); await x.waitForTimeout(150);
+    await x.fill("#waitDlg input[name=rank]", "12"); await x.click("#waitDlg button[type=submit]"); await x.waitForTimeout(150);
+    check("예비: 충원 대기 입력 창에서 번호와 함께 저장", await x.evaluate(() => { const a = window.__dev.students()[0].apps[0]; return [a.status, a.rank]; }), ["충원대기", "12"]);
+    await c.close();
+  }
   console.log("\n[화면 정리]");
   {
     const c = await browser.newContext({ viewport: { width: 1200, height: 900 } });
@@ -1509,11 +1546,13 @@ function buildTestPage() {
     const pick = await x.$eval("#bulkPanel select.bulkpick", (s) => [s.value, s.options[s.selectedIndex].textContent]);
     const names = await x.$$eval("#bulkPanel .bulkrow .who", (b) => b.map((e) => e.textContent));
     check("결과 한꺼번에: 기다리는 대학 먼저, 캠퍼스 표기 달라도 같은 대학으로", [/부산대 — 결과 기다림 2 \/ 2건/.test(pick[1]), names], [true, ["30201 가나", "30202 다라"]]);
-    await x.selectOption("#bulkPanel .bulkrow >> nth=0 >> select", "최초합"); await x.waitForTimeout(150);
-    await x.selectOption("#bulkPanel .bulkrow >> nth=1 >> select", "충원대기"); await x.waitForTimeout(150);
-    await x.fill("#bulkPanel .bulkrow >> nth=1 >> input", "7"); await x.press("#bulkPanel .bulkrow >> nth=1 >> input", "Enter"); await x.waitForTimeout(150);
+    await x.click("#bulkPanel .bulkrow >> nth=0 >> .qb >> text=합격"); await x.waitForTimeout(150);
+    await x.click("#bulkPanel .bulkrow >> nth=1 >> .qb >> text=예비"); await x.waitForTimeout(150);
+    await x.fill("#waitDlg input[name=rank]", "7"); await x.click("#waitDlg button[type=submit]"); await x.waitForTimeout(150);
     const saved = await x.evaluate(() => window.__dev.students().map((s) => s.apps[0].status + (s.apps[0].rank ? ":" + s.apps[0].rank : "")));
-    check("결과 한꺼번에: 고르면 바로 저장, 충원대기는 예비 번호", saved, ["최초합", "충원대기:7", "지원완료"]);
+    check("결과 한꺼번에: 단추 한 번에 바로 저장, 예비는 예비 번호 창", saved, ["최초합", "충원대기:7", "지원완료"]);
+    await x.fill("#bulkPanel .bulkrow >> nth=1 >> .rank-editor input", "8"); await x.press("#bulkPanel .bulkrow >> nth=1 >> .rank-editor input", "Enter"); await x.waitForTimeout(150);
+    check("결과 한꺼번에: 충원대기 줄에서 예비번호를 바로 고침", await x.evaluate(() => window.__dev.students()[1].apps[0].rank), "8");
     await x.click("#bulkPanel .seg button >> text=발표일별"); await x.waitForTimeout(150);
     const dpick = await x.$eval("#bulkPanel select.bulkpick", (s) => s.options[s.selectedIndex].textContent);
     check("결과 한꺼번에(발표일별): 오늘과 가까운 발표일을 먼저", /^11\/30\(월\) 발표|^11\/24\(화\) 발표/.test(dpick), true);
